@@ -44,6 +44,21 @@ button:hover {
   background-position: center;
 }
 
+[data-screen="main"]::before {
+  content: "The DIH project";
+  position: absolute;
+  top: 50%;
+  left: 8%;
+  transform: translateY(-50%);
+  padding-bottom: 1rem;
+  border-bottom: 1px solid rgba(232, 223, 208, 0.35);
+  font-size: clamp(2rem, 7vw, 4.5rem);
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+  color: #e8dfd0;
+  pointer-events: none;
+}
+
 [data-screen="main"] button {
   width: 220px;
   padding: 0.8rem 1rem;
