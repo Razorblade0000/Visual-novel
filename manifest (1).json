@@ -1,0 +1,30 @@
+{
+	"id": "./",
+	"name": "The DIH project",
+	"short_name": "DIH Project",
+	"start_url": "./",
+	"scope": "./",
+	"display": "fullscreen",
+	"orientation": "landscape",
+	"background_color": "#1a1410",
+	"theme_color": "#000000",
+	"icons": [
+		{
+			"src": "assets/icons/icon_192x192.png",
+			"type": "image/png",
+			"sizes": "192x192"
+		},
+		{
+			"src": "assets/icons/icon_512x512.png",
+			"type": "image/png",
+			"sizes": "512x512",
+			"purpose": "any"
+		},
+		{
+			"src": "assets/icons/icon_512x512.png",
+			"type": "image/png",
+			"sizes": "512x512",
+			"purpose": "maskable"
+		}
+	]
+}
