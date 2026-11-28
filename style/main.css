@@ -112,7 +112,7 @@ message-modal a {
 [data-component="text-box"] {
   background: rgba(15, 10, 8, 0.82);
   border-top: 1px solid rgba(232, 223, 208, 0.15);
-  bottom: calc(var(--quick-menu-height) + 0.75rem);
+  bottom: var(--quick-menu-height);
   min-height: 4.5rem;
   max-height: 45%;
   padding: 0 2rem;
