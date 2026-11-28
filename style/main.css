@@ -38,25 +38,17 @@ button:hover {
   color: #e8dfd0;
 }
 
-[data-screen="main"] {
-  background-image: linear-gradient(rgba(10, 7, 5, 0.55), rgba(10, 7, 5, 0.8)), url("../assets/scenes/IMG_20261128_235615_395.jpg");
-  background-size: cover;
-  background-position: center;
-}
-
-[data-screen="main"]::before {
+main-menu::before {
   content: "The DIH project";
-  position: absolute;
-  top: 50%;
-  left: 8%;
-  transform: translateY(-50%);
+  margin: 0 1rem 2rem;
   padding-bottom: 1rem;
   border-bottom: 1px solid rgba(232, 223, 208, 0.35);
   font-size: clamp(2rem, 7vw, 4.5rem);
-  letter-spacing: 0.35em;
+  letter-spacing: 0.3em;
+  line-height: 1.2;
+  text-align: right;
   text-transform: uppercase;
   color: #e8dfd0;
-  pointer-events: none;
 }
 
 [data-screen="main"] button {
@@ -222,4 +214,4 @@ quick-menu button:hover {
   quick-menu button > .fas {
     display: none;
   }
-}
+    }
