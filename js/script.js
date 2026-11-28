@@ -69,7 +69,7 @@ monogatari.assets ('images', {
 
 // Define the backgrounds for each scene.
 monogatari.assets ('scenes', {
-
+	'hallway': 'IMG_20261128_235615_395.jpg'
 });
 
 
@@ -84,7 +84,7 @@ monogatari.characters ({
 monogatari.script ({
 	// The game starts here.
 	'Start': [
-		'show scene #2a211b with fadeIn',
+		'show scene hallway with fadeIn',
 		'show notification Welcome',
 		{
 			'Input': {
