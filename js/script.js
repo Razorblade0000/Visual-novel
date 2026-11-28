@@ -84,7 +84,7 @@ monogatari.characters ({
 monogatari.script ({
 	// The game starts here.
 	'Start': [
-		''show scene #2a211b with fadeIn',',
+		'show scene #2a211b with fadeIn',
 		'show notification Welcome',
 		{
 			'Input': {
