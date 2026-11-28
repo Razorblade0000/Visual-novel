@@ -29,9 +29,19 @@ button:hover {
   background: rgba(255, 255, 255, 0.05);
 }
 
+::-webkit-scrollbar-thumb {
+  background: rgba(232, 223, 208, 0.25);
+}
+
 [data-screen] {
   background-color: #1a1410;
   color: #e8dfd0;
+}
+
+[data-screen="main"] {
+  background-image: linear-gradient(rgba(10, 7, 5, 0.55), rgba(10, 7, 5, 0.8)), url("../assets/scenes/IMG_20261128_235615_395.jpg");
+  background-size: cover;
+  background-position: center;
 }
 
 [data-screen="main"] button {
@@ -61,6 +71,10 @@ button:hover {
   bottom: 0;
 }
 
+[data-ui="background"] {
+  box-shadow: inset 0 0 10rem rgba(0, 0, 0, 0.65);
+}
+
 .modal {
   background: rgba(0, 0, 0, 0.75);
 }
@@ -82,19 +96,62 @@ message-modal a {
   color: #c0392b;
 }
 
-[data-component="save-slot"] figure {
+alert-modal input,
+text-input input,
+text-input textarea,
+save-screen input,
+textarea {
+  background: #0f0a08;
+  color: #e8dfd0;
+  border: 1px solid rgba(232, 223, 208, 0.25);
+  border-radius: 0;
+}
+
+input[type="range"]::-webkit-slider-runnable-track {
+  background: rgba(232, 223, 208, 0.25);
+}
+
+input[type="range"]::-moz-range-track {
+  background: rgba(232, 223, 208, 0.25);
+}
+
+loading-screen [data-content="progress"]::-webkit-progress-value {
+  background-color: #c0392b;
+}
+
+loading-screen [data-content="progress"]::-moz-progress-bar {
+  background-color: #c0392b;
+}
+
+save-slot {
   background: rgba(20, 14, 10, 0.85);
   border: 1px solid rgba(232, 223, 208, 0.15);
   border-radius: 0;
 }
 
-[data-component="save-slot"] figcaption {
+save-slot figcaption {
   color: #cfc4b4;
   font-size: 0.8rem;
 }
 
-[data-component="save-slot"] button {
+save-slot [data-delete] {
   color: #c0392b;
+}
+
+help-screen .help__section {
+  border: 1px solid rgba(232, 223, 208, 0.15);
+}
+
+help-screen [data-content="symbols"] [data-content="shortcut"] {
+  background: #2a211b;
+}
+
+dialog-log .modal__content [data-content="log"] [data-spoke] {
+  border-bottom-color: rgba(232, 223, 208, 0.15);
+}
+
+dialog-log .modal__content [data-content="log"] [data-spoke][data-spoke="narrator"] > p {
+  color: #cfc4b4;
 }
 
 [data-component="choice-container"] button {
