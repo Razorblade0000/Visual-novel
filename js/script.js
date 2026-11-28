@@ -77,14 +77,14 @@ monogatari.assets ('scenes', {
 monogatari.characters ({
 	'y': {
 		name: 'Yui',
-		color: '#5bcaff'
+		color: '#d4503f'
 	}
 });
 
 monogatari.script ({
 	// The game starts here.
 	'Start': [
-		'show scene #f7f6f6 with fadeIn',
+		''show scene #2a211b with fadeIn',',
 		'show notification Welcome',
 		{
 			'Input': {
