@@ -1,7 +1,15 @@
+@import url("https://fonts.googleapis.com/css2?family=EB+Garamond:wght@400;500&display=swap");
+
+body,
+button,
+[data-component="text-box"],
+[data-component="quick-menu"] span {
+  font-family: "EB Garamond", Georgia, serif;
+}
+
 body {
   background: #120e0b;
   color: #e8dfd0;
-  font-family: Georgia, "Times New Roman", serif;
 }
 
 button {
@@ -28,6 +36,26 @@ button:hover {
   padding: 0.8rem 1rem;
   text-align: right;
   border-bottom: 1px solid rgba(232, 223, 208, 0.2);
+}
+
+[data-screen="game"]::before,
+[data-screen="game"]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  width: 100%;
+  height: 8vh;
+  background: #000;
+  z-index: 5;
+  pointer-events: none;
+}
+
+[data-screen="game"]::before {
+  top: 0;
+}
+
+[data-screen="game"]::after {
+  bottom: 0;
 }
 
 [data-component="save-slot"] figure {
@@ -62,26 +90,28 @@ button:hover {
   border: none;
   border-top: 1px solid rgba(232, 223, 208, 0.15);
   border-radius: 0;
+  bottom: 8vh;
   padding: 1.5rem 3rem;
-  font-size: 1.1rem;
-  line-height: 1.7;
+  font-size: 1.25rem;
+  line-height: 1.6;
+  z-index: 10;
 }
 
 [data-ui="who"] {
-  color: #c0392b;
-  font-size: 0.9rem;
+  font-size: 1rem;
   letter-spacing: 0.2em;
   text-transform: uppercase;
 }
 
 [data-component="quick-menu"] {
   background: transparent;
+  z-index: 10;
 }
 
 [data-component="quick-menu"] span,
 [data-component="quick-menu"] > span > .fa {
   color: #cfc4b4;
-  font-size: 0.7rem;
+  font-size: 0.8rem;
   letter-spacing: 0.2em;
   text-transform: uppercase;
 }
