@@ -1,5 +1,9 @@
 @import url("https://fonts.googleapis.com/css2?family=EB+Garamond:wght@400;500&display=swap");
 
+:root {
+  --quick-menu-height: 15svh;
+}
+
 body,
 button,
 [data-component="text-box"] {
@@ -108,9 +112,9 @@ message-modal a {
 [data-component="text-box"] {
   background: rgba(15, 10, 8, 0.82);
   border-top: 1px solid rgba(232, 223, 208, 0.15);
-  bottom: var(--quick-menu-height);
-  min-height: 30%;
-  max-height: 30%;
+  bottom: calc(var(--quick-menu-height) + 0.75rem);
+  min-height: 4.5rem;
+  max-height: 45%;
   padding: 0 2rem;
   font-size: 1.25rem;
   line-height: 1.6;
@@ -124,6 +128,7 @@ message-modal a {
 
 quick-menu {
   background: transparent;
+  align-items: center;
 }
 
 quick-menu button {
