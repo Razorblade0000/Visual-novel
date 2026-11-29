@@ -58,6 +58,10 @@ main-menu::before {
   border-bottom: 1px solid rgba(232, 223, 208, 0.2);
 }
 
+[data-screen="game"] {
+  animation: fade-in 1.5s ease-out;
+}
+
 [data-screen="game"]::before,
 [data-screen="game"]::after {
   content: "";
@@ -72,10 +76,12 @@ main-menu::before {
 
 [data-screen="game"]::before {
   top: 0;
+  animation: bar-top 1.4s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 [data-screen="game"]::after {
   bottom: 0;
+  animation: bar-bottom 1.4s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 [data-ui="background"] {
@@ -214,4 +220,39 @@ quick-menu button:hover {
   quick-menu button > .fas {
     display: none;
   }
-    }
+}
+
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes bar-top {
+  from {
+    transform: translateY(-100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@keyframes bar-bottom {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  [data-screen="game"],
+  [data-screen="game"]::before,
+  [data-screen="game"]::after {
+    animation: none;
+  }
+}
