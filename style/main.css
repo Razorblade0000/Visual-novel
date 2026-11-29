@@ -59,7 +59,7 @@ main-menu::before {
 }
 
 [data-screen="game"] {
-  animation: fade-in 1.5s ease-out;
+  animation: fade-in 1.2s ease-out;
 }
 
 [data-screen="game"]::before,
@@ -76,12 +76,20 @@ main-menu::before {
 
 [data-screen="game"]::before {
   top: 0;
-  animation: bar-top 1.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+  animation: bar-top 2.2s cubic-bezier(0.2, 0.7, 0.2, 1);
 }
 
 [data-screen="game"]::after {
   bottom: 0;
-  animation: bar-bottom 1.4s cubic-bezier(0.2, 0.7, 0.2, 1);
+  animation: bar-bottom 2.2s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+centered-dialog {
+  font-size: clamp(1.4rem, 4vw, 2.4rem);
+  letter-spacing: 0.3em;
+  text-transform: uppercase;
+  color: #e8dfd0;
+  animation: fade-in 1.8s ease-out 0.9s both;
 }
 
 [data-ui="background"] {
@@ -97,6 +105,29 @@ main-menu::before {
   color: #e8dfd0;
   border: 1px solid rgba(232, 223, 208, 0.2);
   border-radius: 0;
+}
+
+text-input .modal__content,
+[data-component="text-input"] .modal__content {
+  width: min(85%, 26rem) !important;
+  padding: 0.6rem 1rem !important;
+  top: 35% !important;
+}
+
+text-input [data-content="message"] {
+  font-size: 1rem;
+  letter-spacing: 0.1em;
+}
+
+text-input input {
+  padding: 0.4rem 0.75rem;
+  min-width: 60%;
+}
+
+text-input button {
+  width: 4rem;
+  height: 2rem;
+  font-size: 0.8rem;
 }
 
 alert-modal p {
@@ -252,7 +283,8 @@ quick-menu button:hover {
 @media (prefers-reduced-motion: reduce) {
   [data-screen="game"],
   [data-screen="game"]::before,
-  [data-screen="game"]::after {
+  [data-screen="game"]::after,
+  centered-dialog {
     animation: none;
   }
 }
