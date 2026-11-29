@@ -111,7 +111,8 @@ monogatari.script ({
 				'Warning': 'Enter a name bitch'
 			}
 		},
-		'y Hi {{player.name}} Welcome You faggots',
+		'y Hi {{player.name}}
+		'y Welcome to this shit I made you fucking faggot',
 		{
 			'Choice': {
 				'Dialog': 'y Are you gay?',
