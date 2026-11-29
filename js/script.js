@@ -85,7 +85,6 @@ monogatari.script ({
 	// The game starts here.
 	'Start': [
 		'show scene hallway with fadeIn',
-		'show notification Welcome',
 		{
 			'Input': {
 				'Text': 'What is your name?',
