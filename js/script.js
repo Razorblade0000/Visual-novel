@@ -84,7 +84,9 @@ monogatari.characters ({
 monogatari.script ({
 	// The game starts here.
 	'Start': [
-		'show scene hallway with fadeIn',
+		'show scene #000000',
+'centered Get ready, we’re starting',
+'show scene hallway with fadeIn',
 		{
 			'Input': {
 				'Text': 'What is your name?',
