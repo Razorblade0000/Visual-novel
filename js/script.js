@@ -85,7 +85,7 @@ monogatari.script ({
 	// The game starts here.
 	'Start': [
 		'show scene #000000',
-'centered Get ready, we’re starting',
+'centered Get ready, Tap to begin',
 'show scene hallway with fadeIn',
 		{
 			'Input': {
@@ -108,13 +108,13 @@ monogatari.script ({
 						}
 					});
 				},
-				'Warning': 'You must enter a name!'
+				'Warning': 'Enter a name bitch'
 			}
 		},
-		'y Hi {{player.name}} Welcome to Monogatari!',
+		'y Hi {{player.name}} Welcome You faggots',
 		{
 			'Choice': {
-				'Dialog': 'y Have you already read some documentation?',
+				'Dialog': 'y Are you gay?',
 				'Yes': {
 					'Text': 'Yes',
 					'Do': 'jump Yes'
@@ -128,17 +128,17 @@ monogatari.script ({
 	],
 
 	'Yes': [
-		'y Thats awesome!',
-		'y Then you are ready to go ahead and create an amazing Game!',
-		'y I can’t wait to see what story you’ll tell!',
+		'y GET OUTTA HERE',
+		'y GO ON, RIGHT NOW',
+		'y FUCK YOU',
 		'end'
 	],
 
 	'No': [
 
-		'y You can do it now.',
+		'y Nice',
 
-		'show message Help',
+		'Welcome {{player.name}}',
 
 		'y Go ahead and create an amazing Game!',
 		'y I can’t wait to see what story you’ll tell!',
