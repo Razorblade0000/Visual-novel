@@ -163,6 +163,16 @@ monogatari.debug.level(5);
 	const createRenderer = (canvas) => {
 		const ctx = canvas.getContext ('2d');
 		const world = buildWorld ();
+		const spriteScale = 300;
+		const spriteOrigin = { x: 400, y: 650 };
+		const sprite = document.createElement ('canvas');
+		sprite.width = 800;
+		sprite.height = 700;
+		const sc = sprite.getContext ('2d');
+		const mirror = document.createElement ('canvas');
+		mirror.width = 800;
+		mirror.height = 400;
+		const mc = mirror.getContext ('2d');
 		let width = 0;
 		let height = 0;
 		let focal = 0;
@@ -371,85 +381,85 @@ monogatari.debug.level(5);
 			}
 		};
 
-		const drawFigure = (t, pose) => {
+		const drawFigure = (c, t, pose) => {
 			const { sway, reach, hem, rim, lit } = pose;
 			const dark = '#050309';
 			const pale = '#8f8291';
-			ctx.lineJoin = 'round';
-			ctx.lineCap = 'round';
-			ctx.lineWidth = 0.022;
-			ctx.strokeStyle = rim;
+			c.lineJoin = 'round';
+			c.lineCap = 'round';
+			c.lineWidth = 0.022;
+			c.strokeStyle = rim;
 
 			const wide = 0.42 + 0.34 * sway;
-			ctx.beginPath ();
-			ctx.moveTo (-0.27, 1.6);
-			ctx.bezierCurveTo (-0.5, 1.45, -wide * 1.15, 0.9, -wide, hem + 0.1);
+			c.beginPath ();
+			c.moveTo (-0.27, 1.6);
+			c.bezierCurveTo (-0.5, 1.45, -wide * 1.15, 0.9, -wide, hem + 0.1);
 			const teeth = 6;
 			for (let i = 0; i < teeth; i++) {
 				const x0 = -wide + (2 * wide * i) / teeth;
 				const x1 = -wide + (2 * wide * (i + 1)) / teeth;
 				const drop = 0.1 + 0.07 * Math.sin (t * 5 + i * 1.7);
-				ctx.lineTo ((x0 + x1) / 2, hem - drop);
-				ctx.lineTo (x1, hem + 0.1);
+				c.lineTo ((x0 + x1) / 2, hem - drop);
+				c.lineTo (x1, hem + 0.1);
 			}
-			ctx.bezierCurveTo (wide * 1.15, 0.9, 0.5, 1.45, 0.27, 1.6);
-			ctx.closePath ();
-			const cloth = ctx.createLinearGradient (0, 1.6, 0, hem);
+			c.bezierCurveTo (wide * 1.15, 0.9, 0.5, 1.45, 0.27, 1.6);
+			c.closePath ();
+			const cloth = c.createLinearGradient (0, 1.6, 0, hem);
 			cloth.addColorStop (0, '#07040a');
 			cloth.addColorStop (1, '#2a070b');
-			ctx.fillStyle = cloth;
-			ctx.fill ();
-			ctx.stroke ();
+			c.fillStyle = cloth;
+			c.fill ();
+			c.stroke ();
 
-			ctx.fillStyle = dark;
+			c.fillStyle = dark;
 			for (const side of [-1, 1]) {
-				ctx.beginPath ();
-				ctx.moveTo (side * 0.04, 0.95);
-				ctx.lineTo (side * 0.17, 0.95);
-				ctx.lineTo (side * 0.14, 0.12);
-				ctx.lineTo (side * 0.23, 0);
-				ctx.lineTo (side * 0.04, 0);
-				ctx.lineTo (side * 0.06, 0.12);
-				ctx.closePath ();
-				ctx.fill ();
-				ctx.stroke ();
+				c.beginPath ();
+				c.moveTo (side * 0.04, 0.95);
+				c.lineTo (side * 0.17, 0.95);
+				c.lineTo (side * 0.14, 0.12);
+				c.lineTo (side * 0.23, 0);
+				c.lineTo (side * 0.04, 0);
+				c.lineTo (side * 0.06, 0.12);
+				c.closePath ();
+				c.fill ();
+				c.stroke ();
 			}
 
-			const coat = ctx.createLinearGradient (0, 1.55, 0, 0.35);
+			const coat = c.createLinearGradient (0, 1.55, 0, 0.35);
 			coat.addColorStop (0, '#0d0a12');
 			coat.addColorStop (1, '#040207');
-			ctx.fillStyle = coat;
-			ctx.beginPath ();
-			ctx.moveTo (-0.25, 1.56);
-			ctx.bezierCurveTo (-0.28, 1.4, -0.2, 1.2, -0.18, 1.02);
-			ctx.bezierCurveTo (-0.24, 0.8, -0.34, 0.55, -0.4 - 0.05 * sway, 0.36);
-			ctx.lineTo (-0.02, 0.41);
-			ctx.lineTo (0.02, 0.41);
-			ctx.lineTo (0.4 + 0.05 * sway, 0.36);
-			ctx.bezierCurveTo (0.34, 0.55, 0.24, 0.8, 0.18, 1.02);
-			ctx.bezierCurveTo (0.2, 1.2, 0.28, 1.4, 0.25, 1.56);
-			ctx.closePath ();
-			ctx.fill ();
-			ctx.stroke ();
+			c.fillStyle = coat;
+			c.beginPath ();
+			c.moveTo (-0.25, 1.56);
+			c.bezierCurveTo (-0.28, 1.4, -0.2, 1.2, -0.18, 1.02);
+			c.bezierCurveTo (-0.24, 0.8, -0.34, 0.55, -0.4 - 0.05 * sway, 0.36);
+			c.lineTo (-0.02, 0.41);
+			c.lineTo (0.02, 0.41);
+			c.lineTo (0.4 + 0.05 * sway, 0.36);
+			c.bezierCurveTo (0.34, 0.55, 0.24, 0.8, 0.18, 1.02);
+			c.bezierCurveTo (0.2, 1.2, 0.28, 1.4, 0.25, 1.56);
+			c.closePath ();
+			c.fill ();
+			c.stroke ();
 
-			ctx.save ();
-			ctx.globalAlpha = 0.5;
-			ctx.beginPath ();
-			ctx.moveTo (0, 1.3);
-			ctx.lineTo (0, 0.42);
-			ctx.stroke ();
-			ctx.restore ();
+			c.save ();
+			c.globalAlpha = 0.5;
+			c.beginPath ();
+			c.moveTo (0, 1.3);
+			c.lineTo (0, 0.42);
+			c.stroke ();
+			c.restore ();
 
-			ctx.fillStyle = dark;
+			c.fillStyle = dark;
 			for (const side of [-1, 1]) {
-				ctx.beginPath ();
-				ctx.moveTo (side * 0.24, 1.55);
-				ctx.lineTo (side * 0.33, 1.82);
-				ctx.lineTo (side * 0.12, 1.64);
-				ctx.lineTo (side * 0.06, 1.57);
-				ctx.closePath ();
-				ctx.fill ();
-				ctx.stroke ();
+				c.beginPath ();
+				c.moveTo (side * 0.24, 1.55);
+				c.lineTo (side * 0.33, 1.82);
+				c.lineTo (side * 0.12, 1.64);
+				c.lineTo (side * 0.06, 1.57);
+				c.closePath ();
+				c.fill ();
+				c.stroke ();
 			}
 
 			for (const side of [-1, 1]) {
@@ -457,180 +467,311 @@ monogatari.debug.level(5);
 				const elbow = [mix (side * 0.33, side * 0.52, reach), mix (1.12, 1.45, reach)];
 				const wrist = [mix (side * 0.3, side * 0.64, reach), mix (0.72, 1.86, reach)];
 				for (const [width, color] of [[0.15, rim], [0.12, dark]]) {
-					ctx.strokeStyle = color;
-					ctx.lineWidth = width;
-					ctx.beginPath ();
-					ctx.moveTo (shoulder[0], shoulder[1]);
-					ctx.lineTo (elbow[0], elbow[1]);
-					ctx.stroke ();
+					c.strokeStyle = color;
+					c.lineWidth = width;
+					c.beginPath ();
+					c.moveTo (shoulder[0], shoulder[1]);
+					c.lineTo (elbow[0], elbow[1]);
+					c.stroke ();
 				}
 				for (const [width, color] of [[0.12, rim], [0.09, dark]]) {
-					ctx.strokeStyle = color;
-					ctx.lineWidth = width;
-					ctx.beginPath ();
-					ctx.moveTo (elbow[0], elbow[1]);
-					ctx.lineTo (wrist[0], wrist[1]);
-					ctx.stroke ();
+					c.strokeStyle = color;
+					c.lineWidth = width;
+					c.beginPath ();
+					c.moveTo (elbow[0], elbow[1]);
+					c.lineTo (wrist[0], wrist[1]);
+					c.stroke ();
 				}
 
 				const angle = Math.atan2 (wrist[1] - elbow[1], wrist[0] - elbow[0]);
-				ctx.save ();
-				ctx.globalAlpha = lit;
-				ctx.fillStyle = pale;
-				ctx.beginPath ();
-				ctx.ellipse (wrist[0], wrist[1], 0.035, 0.05, angle + Math.PI / 2, 0, Math.PI * 2);
-				ctx.fill ();
-				ctx.strokeStyle = '#b3a6b5';
-				ctx.lineWidth = 0.014;
+				c.save ();
+				c.globalAlpha = lit;
+				c.fillStyle = pale;
+				c.beginPath ();
+				c.ellipse (wrist[0], wrist[1], 0.035, 0.05, angle + Math.PI / 2, 0, Math.PI * 2);
+				c.fill ();
+				c.strokeStyle = '#b3a6b5';
+				c.lineWidth = 0.014;
 				for (let finger = 0; finger < 4; finger++) {
 					const spread = angle + (finger - 1.5) * 0.28;
-					ctx.beginPath ();
-					ctx.moveTo (wrist[0] + Math.cos (angle) * 0.03, wrist[1] + Math.sin (angle) * 0.03);
-					ctx.lineTo (wrist[0] + Math.cos (spread) * 0.17, wrist[1] + Math.sin (spread) * 0.17);
-					ctx.stroke ();
+					c.beginPath ();
+					c.moveTo (wrist[0] + Math.cos (angle) * 0.03, wrist[1] + Math.sin (angle) * 0.03);
+					c.lineTo (wrist[0] + Math.cos (spread) * 0.17, wrist[1] + Math.sin (spread) * 0.17);
+					c.stroke ();
 				}
-				ctx.restore ();
+				c.restore ();
 			}
 
-			ctx.strokeStyle = rim;
-			ctx.lineWidth = 0.02;
-			ctx.fillStyle = '#3c3340';
-			ctx.fillRect (-0.045, 1.58, 0.09, 0.1);
+			c.strokeStyle = rim;
+			c.lineWidth = 0.02;
+			c.fillStyle = '#3c3340';
+			c.fillRect (-0.045, 1.58, 0.09, 0.1);
 
-			ctx.fillStyle = '#4a3f4d';
+			c.fillStyle = '#4a3f4d';
 			for (const side of [-1, 1]) {
-				ctx.beginPath ();
-				ctx.moveTo (side * 0.075, 1.77);
-				ctx.lineTo (side * 0.17, 1.9);
-				ctx.lineTo (side * 0.09, 1.7);
-				ctx.closePath ();
-				ctx.fill ();
+				c.beginPath ();
+				c.moveTo (side * 0.075, 1.77);
+				c.lineTo (side * 0.17, 1.9);
+				c.lineTo (side * 0.09, 1.7);
+				c.closePath ();
+				c.fill ();
 			}
 
-			ctx.save ();
-			ctx.globalAlpha = lit;
-			const face = ctx.createRadialGradient (0.01, 1.77, 0.01, 0, 1.75, 0.15);
+			c.save ();
+			c.globalAlpha = lit;
+			const face = c.createRadialGradient (0.01, 1.77, 0.01, 0, 1.75, 0.15);
 			face.addColorStop (0, '#aa9eac');
 			face.addColorStop (0.6, '#6d6070');
 			face.addColorStop (1, '#1c1422');
-			ctx.fillStyle = face;
-			ctx.beginPath ();
-			ctx.ellipse (0, 1.75, 0.085, 0.125, 0, 0, Math.PI * 2);
-			ctx.fill ();
-			ctx.stroke ();
-			ctx.fillStyle = 'rgba(10, 5, 12, 0.55)';
+			c.fillStyle = face;
+			c.beginPath ();
+			c.ellipse (0, 1.75, 0.085, 0.125, 0, 0, Math.PI * 2);
+			c.fill ();
+			c.stroke ();
+			c.fillStyle = 'rgba(10, 5, 12, 0.55)';
 			for (const side of [-1, 1]) {
-				ctx.beginPath ();
-				ctx.ellipse (side * 0.048, 1.71, 0.02, 0.045, 0, 0, Math.PI * 2);
-				ctx.fill ();
+				c.beginPath ();
+				c.ellipse (side * 0.048, 1.71, 0.02, 0.045, 0, 0, Math.PI * 2);
+				c.fill ();
 			}
-			ctx.restore ();
+			c.restore ();
 
-			ctx.fillStyle = '#040207';
-			ctx.beginPath ();
-			ctx.moveTo (-0.1, 1.76);
-			ctx.bezierCurveTo (-0.12, 1.95, 0.12, 1.95, 0.1, 1.76);
-			ctx.lineTo (0.09, 1.82);
-			ctx.lineTo (0, 1.85);
-			ctx.lineTo (-0.09, 1.82);
-			ctx.closePath ();
-			ctx.fill ();
+			c.fillStyle = '#040207';
+			c.beginPath ();
+			c.moveTo (-0.1, 1.76);
+			c.bezierCurveTo (-0.12, 1.95, 0.12, 1.95, 0.1, 1.76);
+			c.lineTo (0.09, 1.82);
+			c.lineTo (0, 1.85);
+			c.lineTo (-0.09, 1.82);
+			c.closePath ();
+			c.fill ();
 			for (const side of [-1, 1]) {
-				ctx.beginPath ();
-				ctx.moveTo (side * 0.095, 1.78);
-				ctx.quadraticCurveTo (side * 0.13, 1.7, side * 0.12, 1.58);
-				ctx.lineTo (side * 0.09, 1.7);
-				ctx.closePath ();
-				ctx.fill ();
-			}
-
-			ctx.fillStyle = '#0a0509';
-			for (const side of [-1, 1]) {
-				ctx.beginPath ();
-				ctx.ellipse (side * 0.04, 1.775, 0.028, 0.013, side * -0.25, 0, Math.PI * 2);
-				ctx.fill ();
+				c.beginPath ();
+				c.moveTo (side * 0.095, 1.78);
+				c.quadraticCurveTo (side * 0.13, 1.7, side * 0.12, 1.58);
+				c.lineTo (side * 0.09, 1.7);
+				c.closePath ();
+				c.fill ();
 			}
 
-			ctx.strokeStyle = '#1a0508';
-			ctx.lineWidth = 0.008;
-			ctx.beginPath ();
-			ctx.moveTo (-0.03, 1.69);
-			ctx.lineTo (0.03, 1.69);
-			ctx.stroke ();
+			c.fillStyle = '#0a0509';
+			for (const side of [-1, 1]) {
+				c.beginPath ();
+				c.ellipse (side * 0.04, 1.775, 0.028, 0.013, side * -0.25, 0, Math.PI * 2);
+				c.fill ();
+			}
+
+			c.strokeStyle = '#1a0508';
+			c.lineWidth = 0.008;
+			c.beginPath ();
+			c.moveTo (-0.03, 1.69);
+			c.lineTo (0.03, 1.69);
+			c.stroke ();
 			if (t >= time.eyes) {
-				ctx.fillStyle = '#efe4d8';
+				c.fillStyle = '#efe4d8';
 				for (const side of [-1, 1]) {
-					ctx.beginPath ();
-					ctx.moveTo (side * 0.02 - 0.008, 1.69);
-					ctx.lineTo (side * 0.02 + 0.008, 1.69);
-					ctx.lineTo (side * 0.02, 1.665);
-					ctx.closePath ();
-					ctx.fill ();
+					c.beginPath ();
+					c.moveTo (side * 0.02 - 0.008, 1.69);
+					c.lineTo (side * 0.02 + 0.008, 1.69);
+					c.lineTo (side * 0.02, 1.665);
+					c.closePath ();
+					c.fill ();
 				}
 			}
 		};
 
-		const drawVampire = (t, cam) => {
+		const vampireState = (t) => {
 			if (t < time.fall) {
-				return;
+				return null;
 			}
+			const cam = distanceAt (t);
 			const distance = world.landZ - cam;
-			let z = distance;
-			let lift = 0;
-			let stretch = 1;
-			let squash = 1;
+			const state = { cam, z: distance, lift: 0, stretch: 1, squash: 1, charge: 0, tilt: 0 };
 
 			if (t < time.land) {
 				const k = (t - time.fall) / (time.land - time.fall);
-				lift = mix (18, 0, k * k);
-				stretch = 1.2;
+				state.lift = mix (18, 0, k * k);
+				state.stretch = 1.2;
 			} else if (t < time.land + 0.7) {
-				squash = 0.72 + 0.28 * smooth ((t - time.land - 0.1) / 0.5);
+				state.squash = 0.72 + 0.28 * smooth ((t - time.land - 0.1) / 0.5);
+			} else if (t >= time.charge - 0.2 && t < time.charge) {
+				state.squash = mix (1, 0.82, smooth ((t - (time.charge - 0.2)) / 0.2));
 			}
 
 			if (t >= time.charge) {
 				const k = clamp ((t - time.charge) / (time.bite - time.charge));
-				z = mix (distance, 1.1, k ** 2.2);
-				lift = Math.sin (k * Math.PI) * 0.9;
+				state.z = mix (distance, 1.1, k ** 2.2);
+				state.lift = Math.sin (k * Math.PI) * 0.9;
+				state.charge = smooth (k);
+				state.squash = mix (0.82, 1, smooth ((t - time.charge) / 0.12));
+				state.stretch = 1 + 0.15 * state.charge;
+				state.tilt = 0.08 * state.charge * Math.sin (k * 9);
 			}
-			if (z < 1.3) {
-				return;
-			}
+			return state;
+		};
 
-			const p = project (0, lift, z);
-			const unit = p.scale;
-			const charge = t >= time.charge ? smooth ((t - time.charge) / (time.bite - time.charge)) : 0;
+		const paintSprite = (t, state) => {
+			const absolute = state.cam + state.z;
+			const charge = state.charge;
 			const pose = {
 				sway: 1 + 0.08 * Math.sin (t * 6) + 1.1 * charge,
 				reach: t < time.land ? 0.7 : smooth ((t - time.charge) / 0.35),
 				hem: t < time.land ? 1.2 : mix (0.9, 0.05, smooth ((t - time.land) / 0.5)),
-				rim: shade ([150, 120, 170], z, 0.55),
-				lit: 0.75 * (1 - fogAt (z) * 0.6)
+				rim: 'rgba(150, 120, 170, 0.55)',
+				lit: 0.75
 			};
 
-			ctx.save ();
-			ctx.translate (p.x, p.y);
-			ctx.scale (unit, -unit * squash * stretch);
-			drawFigure (t, pose);
-			ctx.restore ();
+			sc.setTransform (1, 0, 0, 1, 0, 0);
+			sc.globalCompositeOperation = 'source-over';
+			sc.clearRect (0, 0, sprite.width, sprite.height);
+			sc.setTransform (spriteScale, 0, 0, -spriteScale, spriteOrigin.x, spriteOrigin.y);
+			drawFigure (sc, t, pose);
+			sc.setTransform (1, 0, 0, 1, 0, 0);
+
+			sc.globalCompositeOperation = 'source-atop';
+			let lamp = null;
+			for (const candidate of world.lamps) {
+				if (!lamp || Math.abs (candidate.z - absolute) < Math.abs (lamp.z - absolute)) {
+					lamp = candidate;
+				}
+			}
+			const strength = clamp (1 - Math.abs (lamp.z - absolute) / 22);
+			const warm = sc.createLinearGradient (spriteOrigin.x + lamp.side * 360, 0, spriteOrigin.x - lamp.side * 40, 0);
+			warm.addColorStop (0, `rgba(255, 180, 100, ${0.4 * strength})`);
+			warm.addColorStop (0.5, `rgba(255, 180, 100, ${0.08 * strength})`);
+			warm.addColorStop (1, 'rgba(255, 180, 100, 0)');
+			sc.fillStyle = warm;
+			sc.fillRect (0, 0, sprite.width, sprite.height);
+
+			const moon = sc.createLinearGradient (0, 20, 0, 280);
+			moon.addColorStop (0, 'rgba(190, 180, 235, 0.3)');
+			moon.addColorStop (1, 'rgba(190, 180, 235, 0)');
+			sc.fillStyle = moon;
+			sc.fillRect (0, 0, sprite.width, sprite.height);
+
+			sc.fillStyle = `rgba(${fogColor.join (', ')}, ${fogAt (state.z) * 0.5})`;
+			sc.fillRect (0, 0, sprite.width, sprite.height);
 
 			if (t >= time.eyes) {
 				const glow = clamp ((t - time.eyes) / 0.4);
-				const radius = Math.max (3, 0.13 * unit * (0.6 + glow * 0.6));
-				ctx.save ();
-				ctx.globalCompositeOperation = 'lighter';
+				sc.globalCompositeOperation = 'lighter';
 				for (const side of [-1, 1]) {
-					const ex = p.x + side * 0.04 * unit;
-					const ey = p.y - 1.775 * unit * squash * stretch;
-					const halo = ctx.createRadialGradient (ex, ey, 0, ex, ey, radius);
+					const ex = spriteOrigin.x + side * 0.04 * spriteScale;
+					const ey = spriteOrigin.y - 1.775 * spriteScale;
+					const radius = 0.16 * spriteScale * (0.6 + glow * 0.6);
+					const halo = sc.createRadialGradient (ex, ey, 0, ex, ey, radius);
 					halo.addColorStop (0, `rgba(255, 60, 50, ${glow})`);
 					halo.addColorStop (0.3, `rgba(255, 30, 30, ${0.5 * glow})`);
 					halo.addColorStop (1, 'rgba(255, 0, 0, 0)');
-					ctx.fillStyle = halo;
-					ctx.fillRect (ex - radius, ey - radius, radius * 2, radius * 2);
+					sc.fillStyle = halo;
+					sc.fillRect (ex - radius, ey - radius, radius * 2, radius * 2);
 				}
+			}
+			sc.globalCompositeOperation = 'source-over';
+		};
+
+		const placeSprite = (image, state, alpha, offsetY = 0) => {
+			const body = project (0, state.lift, state.z);
+			const unit = body.scale;
+			ctx.save ();
+			ctx.globalAlpha = alpha;
+			ctx.translate (body.x, body.y + offsetY);
+			ctx.rotate (state.tilt);
+			ctx.scale (unit / spriteScale, unit * state.squash * state.stretch / spriteScale);
+			ctx.drawImage (image, -spriteOrigin.x, -spriteOrigin.y);
+			ctx.restore ();
+		};
+
+		const drawMist = (t, cam, front) => {
+			const age = t - time.land;
+			if (age < 0) {
+				return;
+			}
+			const fade = clamp (age / 0.6) * (1 - smooth ((t - time.bite + 0.2) / 0.3));
+			if (fade <= 0) {
+				return;
+			}
+			for (let i = 0; i < 7; i++) {
+				const x = (i - 3) * 0.28 + Math.sin (t * 0.8 + i * 1.9) * 0.25;
+				const z = world.landZ - cam + (front ? -0.35 : 0.3) + Math.cos (i * 2.3) * 0.3;
+				if (z < 0.8) {
+					continue;
+				}
+				const p = project (x, 0.18 + 0.05 * Math.sin (t + i), z);
+				const rx = 0.6 * p.scale;
+				const gradient = ctx.createRadialGradient (0, 0, 0, 0, 0, rx);
+				gradient.addColorStop (0, `rgba(150, 135, 170, ${(front ? 0.07 : 0.1) * fade})`);
+				gradient.addColorStop (1, 'rgba(150, 135, 170, 0)');
+				ctx.save ();
+				ctx.translate (p.x, p.y);
+				ctx.scale (1, 0.36);
+				ctx.fillStyle = gradient;
+				ctx.beginPath ();
+				ctx.arc (0, 0, rx, 0, Math.PI * 2);
+				ctx.fill ();
 				ctx.restore ();
 			}
+		};
+
+		const drawVampire = (t, cam) => {
+			const state = vampireState (t);
+			if (!state || state.z < 1.3) {
+				return;
+			}
+			paintSprite (t, state);
+
+			const ground = project (0, 0, state.z);
+			const unit = ground.scale;
+			const near = project (0, 0, Math.max (state.z - 0.5, 0.4));
+			const far = project (0, 0, state.z + 0.5);
+			const shadow = 0.6 * clamp (1 - state.lift / 5);
+			if (shadow > 0) {
+				const rx = 0.75 * unit;
+				const gradient = ctx.createRadialGradient (0, 0, 0, 0, 0, rx);
+				gradient.addColorStop (0, `rgba(0, 0, 0, ${shadow})`);
+				gradient.addColorStop (1, 'rgba(0, 0, 0, 0)');
+				ctx.save ();
+				ctx.translate (ground.x, ground.y);
+				ctx.scale (1, Math.max (0.05, Math.abs (near.y - far.y) * 0.6 / rx));
+				ctx.fillStyle = gradient;
+				ctx.beginPath ();
+				ctx.arc (0, 0, rx, 0, Math.PI * 2);
+				ctx.fill ();
+				ctx.restore ();
+			}
+
+			if (state.lift < 0.4 && t >= time.land) {
+				mc.setTransform (1, 0, 0, 1, 0, 0);
+				mc.globalCompositeOperation = 'source-over';
+				mc.clearRect (0, 0, mirror.width, mirror.height);
+				mc.setTransform (1, 0, 0, -1, 0, spriteOrigin.y);
+				mc.drawImage (sprite, 0, 0);
+				mc.setTransform (1, 0, 0, 1, 0, 0);
+				mc.globalCompositeOperation = 'destination-in';
+				const fade = mc.createLinearGradient (0, 0, 0, mirror.height);
+				fade.addColorStop (0, 'rgba(0, 0, 0, 0.32)');
+				fade.addColorStop (1, 'rgba(0, 0, 0, 0)');
+				mc.fillStyle = fade;
+				mc.fillRect (0, 0, mirror.width, mirror.height);
+				mc.globalCompositeOperation = 'source-over';
+
+				ctx.save ();
+				ctx.translate (ground.x, ground.y);
+				ctx.scale (unit / spriteScale, unit * state.squash * state.stretch / spriteScale);
+				ctx.drawImage (mirror, -spriteOrigin.x, 0);
+				ctx.restore ();
+			}
+
+			if (state.charge > 0) {
+				for (let i = 3; i >= 1; i--) {
+					const earlier = vampireState (t - i * 0.03);
+					if (earlier && earlier.z > state.z) {
+						placeSprite (sprite, earlier, 0.16 / i);
+					}
+				}
+			}
+
+			placeSprite (sprite, state, 1);
 		};
 
 		const drawDust = (t, cam) => {
@@ -792,7 +933,9 @@ monogatari.debug.level(5);
 				drawBuildings (cam, t);
 				drawLamps (cam, t);
 				drawDust (t, cam);
+				drawMist (t, cam, false);
 				drawVampire (t, cam);
+				drawMist (t, cam, true);
 				drawRain (t);
 				ctx.restore ();
 				drawArms (t, run, phase);
