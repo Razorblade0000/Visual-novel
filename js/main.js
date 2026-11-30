@@ -157,7 +157,7 @@ monogatari.debug.level(5);
 			size: 0.5 + random () * 0.8
 		}));
 
-		return { buildings, lamps, drops, puffs, landZ: distanceAt (time.land) + 16 };
+		return { buildings, lamps, drops, puffs, landZ: distanceAt (time.land) + 11 };
 	};
 
 	const createRenderer = (canvas) => {
@@ -371,6 +371,205 @@ monogatari.debug.level(5);
 			}
 		};
 
+		const drawFigure = (t, pose) => {
+			const { sway, reach, hem, rim, lit } = pose;
+			const dark = '#050309';
+			const pale = '#8f8291';
+			ctx.lineJoin = 'round';
+			ctx.lineCap = 'round';
+			ctx.lineWidth = 0.022;
+			ctx.strokeStyle = rim;
+
+			const wide = 0.42 + 0.34 * sway;
+			ctx.beginPath ();
+			ctx.moveTo (-0.27, 1.6);
+			ctx.bezierCurveTo (-0.5, 1.45, -wide * 1.15, 0.9, -wide, hem + 0.1);
+			const teeth = 6;
+			for (let i = 0; i < teeth; i++) {
+				const x0 = -wide + (2 * wide * i) / teeth;
+				const x1 = -wide + (2 * wide * (i + 1)) / teeth;
+				const drop = 0.1 + 0.07 * Math.sin (t * 5 + i * 1.7);
+				ctx.lineTo ((x0 + x1) / 2, hem - drop);
+				ctx.lineTo (x1, hem + 0.1);
+			}
+			ctx.bezierCurveTo (wide * 1.15, 0.9, 0.5, 1.45, 0.27, 1.6);
+			ctx.closePath ();
+			const cloth = ctx.createLinearGradient (0, 1.6, 0, hem);
+			cloth.addColorStop (0, '#07040a');
+			cloth.addColorStop (1, '#2a070b');
+			ctx.fillStyle = cloth;
+			ctx.fill ();
+			ctx.stroke ();
+
+			ctx.fillStyle = dark;
+			for (const side of [-1, 1]) {
+				ctx.beginPath ();
+				ctx.moveTo (side * 0.04, 0.95);
+				ctx.lineTo (side * 0.17, 0.95);
+				ctx.lineTo (side * 0.14, 0.12);
+				ctx.lineTo (side * 0.23, 0);
+				ctx.lineTo (side * 0.04, 0);
+				ctx.lineTo (side * 0.06, 0.12);
+				ctx.closePath ();
+				ctx.fill ();
+				ctx.stroke ();
+			}
+
+			const coat = ctx.createLinearGradient (0, 1.55, 0, 0.35);
+			coat.addColorStop (0, '#0d0a12');
+			coat.addColorStop (1, '#040207');
+			ctx.fillStyle = coat;
+			ctx.beginPath ();
+			ctx.moveTo (-0.25, 1.56);
+			ctx.bezierCurveTo (-0.28, 1.4, -0.2, 1.2, -0.18, 1.02);
+			ctx.bezierCurveTo (-0.24, 0.8, -0.34, 0.55, -0.4 - 0.05 * sway, 0.36);
+			ctx.lineTo (-0.02, 0.41);
+			ctx.lineTo (0.02, 0.41);
+			ctx.lineTo (0.4 + 0.05 * sway, 0.36);
+			ctx.bezierCurveTo (0.34, 0.55, 0.24, 0.8, 0.18, 1.02);
+			ctx.bezierCurveTo (0.2, 1.2, 0.28, 1.4, 0.25, 1.56);
+			ctx.closePath ();
+			ctx.fill ();
+			ctx.stroke ();
+
+			ctx.save ();
+			ctx.globalAlpha = 0.5;
+			ctx.beginPath ();
+			ctx.moveTo (0, 1.3);
+			ctx.lineTo (0, 0.42);
+			ctx.stroke ();
+			ctx.restore ();
+
+			ctx.fillStyle = dark;
+			for (const side of [-1, 1]) {
+				ctx.beginPath ();
+				ctx.moveTo (side * 0.24, 1.55);
+				ctx.lineTo (side * 0.33, 1.82);
+				ctx.lineTo (side * 0.12, 1.64);
+				ctx.lineTo (side * 0.06, 1.57);
+				ctx.closePath ();
+				ctx.fill ();
+				ctx.stroke ();
+			}
+
+			for (const side of [-1, 1]) {
+				const shoulder = [side * 0.24, 1.52];
+				const elbow = [mix (side * 0.33, side * 0.52, reach), mix (1.12, 1.45, reach)];
+				const wrist = [mix (side * 0.3, side * 0.64, reach), mix (0.72, 1.86, reach)];
+				for (const [width, color] of [[0.15, rim], [0.12, dark]]) {
+					ctx.strokeStyle = color;
+					ctx.lineWidth = width;
+					ctx.beginPath ();
+					ctx.moveTo (shoulder[0], shoulder[1]);
+					ctx.lineTo (elbow[0], elbow[1]);
+					ctx.stroke ();
+				}
+				for (const [width, color] of [[0.12, rim], [0.09, dark]]) {
+					ctx.strokeStyle = color;
+					ctx.lineWidth = width;
+					ctx.beginPath ();
+					ctx.moveTo (elbow[0], elbow[1]);
+					ctx.lineTo (wrist[0], wrist[1]);
+					ctx.stroke ();
+				}
+
+				const angle = Math.atan2 (wrist[1] - elbow[1], wrist[0] - elbow[0]);
+				ctx.save ();
+				ctx.globalAlpha = lit;
+				ctx.fillStyle = pale;
+				ctx.beginPath ();
+				ctx.ellipse (wrist[0], wrist[1], 0.035, 0.05, angle + Math.PI / 2, 0, Math.PI * 2);
+				ctx.fill ();
+				ctx.strokeStyle = '#b3a6b5';
+				ctx.lineWidth = 0.014;
+				for (let finger = 0; finger < 4; finger++) {
+					const spread = angle + (finger - 1.5) * 0.28;
+					ctx.beginPath ();
+					ctx.moveTo (wrist[0] + Math.cos (angle) * 0.03, wrist[1] + Math.sin (angle) * 0.03);
+					ctx.lineTo (wrist[0] + Math.cos (spread) * 0.17, wrist[1] + Math.sin (spread) * 0.17);
+					ctx.stroke ();
+				}
+				ctx.restore ();
+			}
+
+			ctx.strokeStyle = rim;
+			ctx.lineWidth = 0.02;
+			ctx.fillStyle = '#3c3340';
+			ctx.fillRect (-0.045, 1.58, 0.09, 0.1);
+
+			ctx.fillStyle = '#4a3f4d';
+			for (const side of [-1, 1]) {
+				ctx.beginPath ();
+				ctx.moveTo (side * 0.075, 1.77);
+				ctx.lineTo (side * 0.17, 1.9);
+				ctx.lineTo (side * 0.09, 1.7);
+				ctx.closePath ();
+				ctx.fill ();
+			}
+
+			ctx.save ();
+			ctx.globalAlpha = lit;
+			const face = ctx.createRadialGradient (0.01, 1.77, 0.01, 0, 1.75, 0.15);
+			face.addColorStop (0, '#aa9eac');
+			face.addColorStop (0.6, '#6d6070');
+			face.addColorStop (1, '#1c1422');
+			ctx.fillStyle = face;
+			ctx.beginPath ();
+			ctx.ellipse (0, 1.75, 0.085, 0.125, 0, 0, Math.PI * 2);
+			ctx.fill ();
+			ctx.stroke ();
+			ctx.fillStyle = 'rgba(10, 5, 12, 0.55)';
+			for (const side of [-1, 1]) {
+				ctx.beginPath ();
+				ctx.ellipse (side * 0.048, 1.71, 0.02, 0.045, 0, 0, Math.PI * 2);
+				ctx.fill ();
+			}
+			ctx.restore ();
+
+			ctx.fillStyle = '#040207';
+			ctx.beginPath ();
+			ctx.moveTo (-0.1, 1.76);
+			ctx.bezierCurveTo (-0.12, 1.95, 0.12, 1.95, 0.1, 1.76);
+			ctx.lineTo (0.09, 1.82);
+			ctx.lineTo (0, 1.85);
+			ctx.lineTo (-0.09, 1.82);
+			ctx.closePath ();
+			ctx.fill ();
+			for (const side of [-1, 1]) {
+				ctx.beginPath ();
+				ctx.moveTo (side * 0.095, 1.78);
+				ctx.quadraticCurveTo (side * 0.13, 1.7, side * 0.12, 1.58);
+				ctx.lineTo (side * 0.09, 1.7);
+				ctx.closePath ();
+				ctx.fill ();
+			}
+
+			ctx.fillStyle = '#0a0509';
+			for (const side of [-1, 1]) {
+				ctx.beginPath ();
+				ctx.ellipse (side * 0.04, 1.775, 0.028, 0.013, side * -0.25, 0, Math.PI * 2);
+				ctx.fill ();
+			}
+
+			ctx.strokeStyle = '#1a0508';
+			ctx.lineWidth = 0.008;
+			ctx.beginPath ();
+			ctx.moveTo (-0.03, 1.69);
+			ctx.lineTo (0.03, 1.69);
+			ctx.stroke ();
+			if (t >= time.eyes) {
+				ctx.fillStyle = '#efe4d8';
+				for (const side of [-1, 1]) {
+					ctx.beginPath ();
+					ctx.moveTo (side * 0.02 - 0.008, 1.69);
+					ctx.lineTo (side * 0.02 + 0.008, 1.69);
+					ctx.lineTo (side * 0.02, 1.665);
+					ctx.closePath ();
+					ctx.fill ();
+				}
+			}
+		};
+
 		const drawVampire = (t, cam) => {
 			if (t < time.fall) {
 				return;
@@ -400,38 +599,19 @@ monogatari.debug.level(5);
 
 			const p = project (0, lift, z);
 			const unit = p.scale;
-			const rim = shade ([150, 120, 170], z, 0.55);
-			const dark = '#040308';
-			const sway = 1 + 0.04 * Math.sin (t * 6);
+			const charge = t >= time.charge ? smooth ((t - time.charge) / (time.bite - time.charge)) : 0;
+			const pose = {
+				sway: 1 + 0.08 * Math.sin (t * 6) + 1.1 * charge,
+				reach: t < time.land ? 0.7 : smooth ((t - time.charge) / 0.35),
+				hem: t < time.land ? 1.2 : mix (0.9, 0.05, smooth ((t - time.land) / 0.5)),
+				rim: shade ([150, 120, 170], z, 0.55),
+				lit: 0.75 * (1 - fogAt (z) * 0.6)
+			};
 
 			ctx.save ();
 			ctx.translate (p.x, p.y);
 			ctx.scale (unit, -unit * squash * stretch);
-			ctx.lineWidth = 0.025;
-			ctx.strokeStyle = rim;
-			ctx.fillStyle = dark;
-
-			const shape = (points) => {
-				ctx.beginPath ();
-				ctx.moveTo (points[0][0], points[0][1]);
-				for (let i = 1; i < points.length; i++) {
-					ctx.lineTo (points[i][0], points[i][1]);
-				}
-				ctx.closePath ();
-				ctx.fill ();
-				ctx.stroke ();
-			};
-
-			shape ([[-0.3, 1.5], [-1.15 * sway, 0.25], [-0.7 * sway, 0.1], [-0.35, 0.25], [0.35, 0.25], [0.7 * sway, 0.1], [1.15 * sway, 0.25], [0.3, 1.5]]);
-			shape ([[-0.2, 0], [-0.2, 0.55], [-0.04, 0.55], [-0.04, 0]]);
-			shape ([[0.04, 0], [0.04, 0.55], [0.2, 0.55], [0.2, 0]]);
-			shape ([[-0.3, 1.52], [0.3, 1.52], [0.4, 0.45], [-0.4, 0.45]]);
-			shape ([[-0.3, 1.5], [-0.46, 1.45], [-0.52, 0.7], [-0.42, 0.68], [-0.34, 1.2]]);
-			shape ([[0.3, 1.5], [0.46, 1.45], [0.52, 0.7], [0.42, 0.68], [0.34, 1.2]]);
-			ctx.beginPath ();
-			ctx.ellipse (0, 1.72, 0.11, 0.14, 0, 0, Math.PI * 2);
-			ctx.fill ();
-			ctx.stroke ();
+			drawFigure (t, pose);
 			ctx.restore ();
 
 			if (t >= time.eyes) {
@@ -440,8 +620,8 @@ monogatari.debug.level(5);
 				ctx.save ();
 				ctx.globalCompositeOperation = 'lighter';
 				for (const side of [-1, 1]) {
-					const ex = p.x + side * 0.045 * unit;
-					const ey = p.y - 1.74 * unit * squash * stretch;
+					const ex = p.x + side * 0.04 * unit;
+					const ey = p.y - 1.775 * unit * squash * stretch;
 					const halo = ctx.createRadialGradient (ex, ey, 0, ex, ey, radius);
 					halo.addColorStop (0, `rgba(255, 60, 50, ${glow})`);
 					halo.addColorStop (0.3, `rgba(255, 30, 30, ${0.5 * glow})`);
