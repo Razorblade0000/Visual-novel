@@ -163,16 +163,55 @@ monogatari.debug.level(5);
 	const createRenderer = (canvas) => {
 		const ctx = canvas.getContext ('2d');
 		const world = buildWorld ();
-		const spriteScale = 300;
+		let spriteScale = 300;
 		const spriteOrigin = { x: 400, y: 650 };
 		const sprite = document.createElement ('canvas');
-		sprite.width = 800;
-		sprite.height = 700;
 		const sc = sprite.getContext ('2d');
 		const mirror = document.createElement ('canvas');
-		mirror.width = 800;
-		mirror.height = 400;
 		const mc = mirror.getContext ('2d');
+
+		const softCache = {};
+		const soft = (r, g, b) => {
+			const key = `${r},${g},${b}`;
+			if (!softCache[key]) {
+				const image = document.createElement ('canvas');
+				image.width = 64;
+				image.height = 64;
+				const c = image.getContext ('2d');
+				const gradient = c.createRadialGradient (32, 32, 0, 32, 32, 32);
+				gradient.addColorStop (0, `rgba(${r}, ${g}, ${b}, 1)`);
+				gradient.addColorStop (1, `rgba(${r}, ${g}, ${b}, 0)`);
+				c.fillStyle = gradient;
+				c.fillRect (0, 0, 64, 64);
+				softCache[key] = image;
+			}
+			return softCache[key];
+		};
+
+		const blob = (image, x, y, rx, ry, alpha) => {
+			ctx.globalAlpha = alpha;
+			ctx.drawImage (image, x - rx, y - ry, rx * 2, ry * 2);
+		};
+
+		const sizeSprite = () => {
+			const factor = [0.4, 0.55, 1][quality];
+			spriteScale = 300 * factor;
+			spriteOrigin.x = 400 * factor;
+			spriteOrigin.y = 650 * factor;
+			sprite.width = Math.round (800 * factor);
+			sprite.height = Math.round (700 * factor);
+			mirror.width = sprite.width;
+			mirror.height = Math.round (400 * factor);
+			lastPaint = -1;
+		};
+		const portrait = new Image ();
+		let portraitReady = false;
+		portrait.onload = () => {
+			portraitReady = true;
+		};
+		portrait.src = 'assets/images/devin.webp';
+		let quality = 1;
+		let lastPaint = -1;
 		let width = 0;
 		let height = 0;
 		let focal = 0;
@@ -180,9 +219,9 @@ monogatari.debug.level(5);
 		let horizon = 0;
 
 		const resize = () => {
-			const ratio = Math.min (window.devicePixelRatio || 1, 2) * 0.6;
-			width = Math.max (320, Math.round (canvas.clientWidth * ratio));
-			height = Math.max (180, Math.round (canvas.clientHeight * ratio));
+			const ratio = [0.4, 0.6, Math.min (window.devicePixelRatio || 1, 2) * 0.6][quality];
+			width = Math.max (240, Math.round (canvas.clientWidth * ratio));
+			height = Math.max (135, Math.round (canvas.clientHeight * ratio));
 			canvas.width = width;
 			canvas.height = height;
 			focal = Math.max (width * 0.55, height * 0.7);
@@ -290,11 +329,13 @@ monogatari.debug.level(5);
 				ctx.ellipse (pool.x, pool.y, rx, ry, 0, 0, Math.PI * 2);
 				ctx.fill ();
 
-				const streak = ctx.createLinearGradient (0, pool.y, 0, pool.y + height * 0.3);
-				streak.addColorStop (0, `rgba(255, 190, 110, ${0.2 * fade})`);
-				streak.addColorStop (1, 'rgba(255, 190, 110, 0)');
-				ctx.fillStyle = streak;
-				ctx.fillRect (pool.x - 0.35 * pool.scale, pool.y, 0.7 * pool.scale, height * 0.3);
+				if (quality > 0) {
+					const streak = ctx.createLinearGradient (0, pool.y, 0, pool.y + height * 0.3);
+					streak.addColorStop (0, `rgba(255, 190, 110, ${0.2 * fade})`);
+					streak.addColorStop (1, 'rgba(255, 190, 110, 0)');
+					ctx.fillStyle = streak;
+					ctx.fillRect (pool.x - 0.35 * pool.scale, pool.y, 0.7 * pool.scale, height * 0.3);
+				}
 			}
 			ctx.restore ();
 		};
@@ -330,7 +371,8 @@ monogatari.debug.level(5);
 				]);
 				ctx.fill ();
 
-				for (const window of building.windows) {
+				for (let index = 0; index < building.windows.length; index += quality === 0 ? 2 : 1) {
+					const window = building.windows[index];
 					const z0 = building.z0 + window.z - cam;
 					const z1 = z0 + 1.3;
 					if (z0 < 0.6) {
@@ -352,7 +394,7 @@ monogatari.debug.level(5);
 		const drawLamps = (cam, t) => {
 			for (const lamp of world.lamps) {
 				const z = lamp.z - cam;
-				if (z < 0.5 || z > 150) {
+				if (z < 0.5 || z > (quality === 0 ? 90 : 150)) {
 					continue;
 				}
 				const base = project (lamp.side * 5.6, 0, z);
@@ -368,7 +410,7 @@ monogatari.debug.level(5);
 				ctx.lineTo (head.x, head.y);
 				ctx.stroke ();
 
-				const radius = Math.max (8, 3.4 * head.scale);
+				const radius = Math.min (height * 0.5, Math.max (8, 3.4 * head.scale));
 				ctx.save ();
 				ctx.globalCompositeOperation = 'lighter';
 				const glow = ctx.createRadialGradient (head.x, head.y, 0, head.x, head.y, radius);
@@ -390,7 +432,7 @@ monogatari.debug.level(5);
 			c.lineWidth = 0.022;
 			c.strokeStyle = rim;
 
-			const wide = 0.42 + 0.34 * sway;
+			const wide = 0.3 + 0.26 * sway;
 			c.beginPath ();
 			c.moveTo (-0.27, 1.6);
 			c.bezierCurveTo (-0.5, 1.45, -wide * 1.15, 0.9, -wide, hem + 0.1);
@@ -406,7 +448,7 @@ monogatari.debug.level(5);
 			c.closePath ();
 			const cloth = c.createLinearGradient (0, 1.6, 0, hem);
 			cloth.addColorStop (0, '#07040a');
-			cloth.addColorStop (1, '#2a070b');
+			cloth.addColorStop (1, '#17070b');
 			c.fillStyle = cloth;
 			c.fill ();
 			c.stroke ();
@@ -507,16 +549,6 @@ monogatari.debug.level(5);
 			c.fillStyle = '#3c3340';
 			c.fillRect (-0.045, 1.58, 0.09, 0.1);
 
-			c.fillStyle = '#4a3f4d';
-			for (const side of [-1, 1]) {
-				c.beginPath ();
-				c.moveTo (side * 0.075, 1.77);
-				c.lineTo (side * 0.17, 1.9);
-				c.lineTo (side * 0.09, 1.7);
-				c.closePath ();
-				c.fill ();
-			}
-
 			c.save ();
 			c.globalAlpha = lit;
 			const face = c.createRadialGradient (0.01, 1.77, 0.01, 0, 1.75, 0.15);
@@ -553,6 +585,29 @@ monogatari.debug.level(5);
 				c.closePath ();
 				c.fill ();
 			}
+
+			c.fillStyle = '#040207';
+			c.beginPath ();
+			c.moveTo (-0.1, 1.88);
+			c.bezierCurveTo (-0.21, 1.8, -0.2, 1.45, -0.13, 1.2);
+			c.lineTo (-0.1, 1.3);
+			c.lineTo (-0.08, 1.17);
+			c.lineTo (-0.05, 1.3);
+			c.lineTo (-0.03, 1.2);
+			c.bezierCurveTo (0, 1.45, 0.012, 1.6, 0.012, 1.7);
+			c.bezierCurveTo (0.01, 1.8, -0.02, 1.86, -0.03, 1.9);
+			c.closePath ();
+			c.fill ();
+			c.beginPath ();
+			c.moveTo (0.1, 1.88);
+			c.bezierCurveTo (0.2, 1.8, 0.19, 1.45, 0.13, 1.2);
+			c.lineTo (0.1, 1.3);
+			c.lineTo (0.08, 1.17);
+			c.lineTo (0.06, 1.32);
+			c.bezierCurveTo (0.066, 1.5, 0.068, 1.6, 0.066, 1.7);
+			c.bezierCurveTo (0.06, 1.8, 0.05, 1.86, 0.04, 1.9);
+			c.closePath ();
+			c.fill ();
 
 			c.fillStyle = '#0a0509';
 			for (const side of [-1, 1]) {
@@ -636,14 +691,14 @@ monogatari.debug.level(5);
 				}
 			}
 			const strength = clamp (1 - Math.abs (lamp.z - absolute) / 22);
-			const warm = sc.createLinearGradient (spriteOrigin.x + lamp.side * 360, 0, spriteOrigin.x - lamp.side * 40, 0);
+			const warm = sc.createLinearGradient (spriteOrigin.x + lamp.side * spriteScale * 1.2, 0, spriteOrigin.x - lamp.side * spriteScale * 0.13, 0);
 			warm.addColorStop (0, `rgba(255, 180, 100, ${0.4 * strength})`);
 			warm.addColorStop (0.5, `rgba(255, 180, 100, ${0.08 * strength})`);
 			warm.addColorStop (1, 'rgba(255, 180, 100, 0)');
 			sc.fillStyle = warm;
 			sc.fillRect (0, 0, sprite.width, sprite.height);
 
-			const moon = sc.createLinearGradient (0, 20, 0, 280);
+			const moon = sc.createLinearGradient (0, spriteScale * 0.07, 0, spriteScale * 0.93);
 			moon.addColorStop (0, 'rgba(190, 180, 235, 0.3)');
 			moon.addColorStop (1, 'rgba(190, 180, 235, 0)');
 			sc.fillStyle = moon;
@@ -655,7 +710,7 @@ monogatari.debug.level(5);
 			if (t >= time.eyes) {
 				const glow = clamp ((t - time.eyes) / 0.4);
 				sc.globalCompositeOperation = 'lighter';
-				for (const side of [-1, 1]) {
+				for (const side of [1]) {
 					const ex = spriteOrigin.x + side * 0.04 * spriteScale;
 					const ey = spriteOrigin.y - 1.775 * spriteScale;
 					const radius = 0.16 * spriteScale * (0.6 + glow * 0.6);
@@ -677,7 +732,7 @@ monogatari.debug.level(5);
 			ctx.globalAlpha = alpha;
 			ctx.translate (body.x, body.y + offsetY);
 			ctx.rotate (state.tilt);
-			ctx.scale (unit / spriteScale, unit * state.squash * state.stretch / spriteScale);
+			ctx.scale (unit * 0.9 / spriteScale, unit * state.squash * state.stretch * 1.07 / spriteScale);
 			ctx.drawImage (image, -spriteOrigin.x, -spriteOrigin.y);
 			ctx.restore ();
 		};
@@ -691,7 +746,8 @@ monogatari.debug.level(5);
 			if (fade <= 0) {
 				return;
 			}
-			for (let i = 0; i < 7; i++) {
+			const image = soft (150, 135, 170);
+			for (let i = 0; i < (quality === 0 ? 3 : 7); i++) {
 				const x = (i - 3) * 0.28 + Math.sin (t * 0.8 + i * 1.9) * 0.25;
 				const z = world.landZ - cam + (front ? -0.35 : 0.3) + Math.cos (i * 2.3) * 0.3;
 				if (z < 0.8) {
@@ -699,18 +755,9 @@ monogatari.debug.level(5);
 				}
 				const p = project (x, 0.18 + 0.05 * Math.sin (t + i), z);
 				const rx = 0.6 * p.scale;
-				const gradient = ctx.createRadialGradient (0, 0, 0, 0, 0, rx);
-				gradient.addColorStop (0, `rgba(150, 135, 170, ${(front ? 0.07 : 0.1) * fade})`);
-				gradient.addColorStop (1, 'rgba(150, 135, 170, 0)');
-				ctx.save ();
-				ctx.translate (p.x, p.y);
-				ctx.scale (1, 0.36);
-				ctx.fillStyle = gradient;
-				ctx.beginPath ();
-				ctx.arc (0, 0, rx, 0, Math.PI * 2);
-				ctx.fill ();
-				ctx.restore ();
+				blob (image, p.x, p.y, rx, rx * 0.36, (front ? 0.07 : 0.1) * fade);
 			}
+			ctx.globalAlpha = 1;
 		};
 
 		const drawVampire = (t, cam) => {
@@ -718,7 +765,10 @@ monogatari.debug.level(5);
 			if (!state || state.z < 1.3) {
 				return;
 			}
-			paintSprite (t, state);
+			if (quality === 2 || t - lastPaint >= 0.08 || t < lastPaint) {
+				paintSprite (t, state);
+				lastPaint = t;
+			}
 
 			const ground = project (0, 0, state.z);
 			const unit = ground.scale;
@@ -726,21 +776,11 @@ monogatari.debug.level(5);
 			const far = project (0, 0, state.z + 0.5);
 			const shadow = 0.6 * clamp (1 - state.lift / 5);
 			if (shadow > 0) {
-				const rx = 0.75 * unit;
-				const gradient = ctx.createRadialGradient (0, 0, 0, 0, 0, rx);
-				gradient.addColorStop (0, `rgba(0, 0, 0, ${shadow})`);
-				gradient.addColorStop (1, 'rgba(0, 0, 0, 0)');
-				ctx.save ();
-				ctx.translate (ground.x, ground.y);
-				ctx.scale (1, Math.max (0.05, Math.abs (near.y - far.y) * 0.6 / rx));
-				ctx.fillStyle = gradient;
-				ctx.beginPath ();
-				ctx.arc (0, 0, rx, 0, Math.PI * 2);
-				ctx.fill ();
-				ctx.restore ();
+				blob (soft (0, 0, 0), ground.x, ground.y, 0.75 * unit, Math.max (2, Math.abs (near.y - far.y) * 0.6), shadow);
+				ctx.globalAlpha = 1;
 			}
 
-			if (state.lift < 0.4 && t >= time.land) {
+			if (quality === 2 && state.lift < 0.4 && t >= time.land) {
 				mc.setTransform (1, 0, 0, 1, 0, 0);
 				mc.globalCompositeOperation = 'source-over';
 				mc.clearRect (0, 0, mirror.width, mirror.height);
@@ -757,12 +797,12 @@ monogatari.debug.level(5);
 
 				ctx.save ();
 				ctx.translate (ground.x, ground.y);
-				ctx.scale (unit / spriteScale, unit * state.squash * state.stretch / spriteScale);
+				ctx.scale (unit * 0.9 / spriteScale, unit * state.squash * state.stretch * 1.07 / spriteScale);
 				ctx.drawImage (mirror, -spriteOrigin.x, 0);
 				ctx.restore ();
 			}
 
-			if (state.charge > 0) {
+			if (quality === 2 && state.charge > 0) {
 				for (let i = 3; i >= 1; i--) {
 					const earlier = vampireState (t - i * 0.03);
 					if (earlier && earlier.z > state.z) {
@@ -779,7 +819,10 @@ monogatari.debug.level(5);
 			if (age < 0 || age > 1.6) {
 				return;
 			}
-			for (const puff of world.puffs) {
+			const image = soft (120, 105, 130);
+			const count = quality === 0 ? 10 : quality === 1 ? 16 : 28;
+			for (let i = 0; i < count; i++) {
+				const puff = world.puffs[i];
 				const reach = puff.speed * (1 - Math.exp (-age * 2.2)) / 2.2;
 				const x = Math.cos (puff.angle) * reach;
 				const z = world.landZ - cam + Math.sin (puff.angle) * reach;
@@ -788,26 +831,115 @@ monogatari.debug.level(5);
 				}
 				const p = project (x, 0.25 + puff.rise * age * 0.4, z);
 				const radius = (puff.size + age * 1.4) * p.scale * 0.5;
-				const alpha = 0.3 * Math.exp (-age * 1.8);
-				const gradient = ctx.createRadialGradient (p.x, p.y, 0, p.x, p.y, radius);
-				gradient.addColorStop (0, `rgba(120, 105, 130, ${alpha})`);
-				gradient.addColorStop (1, 'rgba(120, 105, 130, 0)');
-				ctx.fillStyle = gradient;
-				ctx.fillRect (p.x - radius, p.y - radius, radius * 2, radius * 2);
+				blob (image, p.x, p.y, radius, radius, 0.3 * Math.exp (-age * 1.8));
 			}
+			ctx.globalAlpha = 1;
 		};
 
 		const drawRain = (t) => {
 			ctx.strokeStyle = 'rgba(190, 200, 230, 0.16)';
 			ctx.lineWidth = Math.max (1, height / 360);
 			ctx.beginPath ();
-			for (const drop of world.drops) {
+			const count = quality === 0 ? 40 : quality === 1 ? 80 : 120;
+			for (let i = 0; i < count; i++) {
+				const drop = world.drops[i];
 				const x = (((drop.x - t * 0.08 * drop.speed) % 1) + 1) % 1 * width;
 				const y = ((drop.y + t * drop.speed * 1.3) % 1) * height;
 				ctx.moveTo (x, y);
 				ctx.lineTo (x - width * 0.01, y + drop.length * height);
 			}
 			ctx.stroke ();
+		};
+
+		const drawPuddle = (t) => {
+			const show = smooth ((t - 1) / 0.4) * (1 - smooth ((t - time.land) / 0.3));
+			if (show <= 0 || !portraitReady) {
+				return;
+			}
+			const cx = centerX;
+			const cy = height * 0.9;
+			const rx = width * 0.21;
+			const ry = height * 0.19;
+
+			let ripple = 0;
+			for (const step of footsteps) {
+				if (step > 0.9 && step < t) {
+					ripple = Math.max (ripple, Math.exp (-(t - step) * 5));
+				}
+			}
+			if (t >= time.land) {
+				ripple += 4 * Math.exp (-(t - time.land) * 5);
+			}
+
+			ctx.save ();
+			ctx.beginPath ();
+			ctx.ellipse (cx, cy, rx, ry, 0, 0, Math.PI * 2);
+			ctx.clip ();
+
+			const water = ctx.createRadialGradient (cx, cy, 0, cx, cy, rx);
+			water.addColorStop (0, 'rgb(38, 30, 56)');
+			water.addColorStop (1, 'rgb(12, 9, 18)');
+			ctx.globalAlpha = show;
+			ctx.fillStyle = water;
+			ctx.fillRect (cx - rx, cy - ry, rx * 2, ry * 2);
+
+			const h = ry * 3;
+			const w = h * portrait.width / portrait.height;
+			const left = cx - w * 0.5;
+			const top = cy - h * 0.36;
+			const slice = quality === 0 ? portrait.height : 6;
+			ctx.globalAlpha = show * 0.78;
+			for (let sy = 0; sy < portrait.height; sy += slice) {
+				const dx = quality === 0 ? 0 : Math.sin (sy * 0.09 + t * 7) * w * 0.012 * (1 + ripple * 3);
+				ctx.drawImage (portrait, 0, sy, portrait.width, slice, left + dx, top + sy * h / portrait.height, w, slice * h / portrait.height + 0.5);
+			}
+
+			ctx.globalAlpha = show;
+			ctx.fillStyle = 'rgba(24, 20, 52, 0.45)';
+			ctx.fillRect (cx - rx, cy - ry, rx * 2, ry * 2);
+
+			const edge = ctx.createRadialGradient (cx, cy, rx * 0.45, cx, cy, rx);
+			edge.addColorStop (0, 'rgba(10, 8, 16, 0)');
+			edge.addColorStop (1, 'rgba(10, 8, 16, 0.95)');
+			ctx.fillStyle = edge;
+			ctx.fillRect (cx - rx, cy - ry, rx * 2, ry * 2);
+
+			ctx.globalCompositeOperation = 'lighter';
+			const pulse = 0.45 + heartbeat (t);
+			for (const [fx, fy] of [[0.57, 0.24], [0.7, 0.255]]) {
+				const ex = left + fx * w;
+				const ey = top + fy * h;
+				const radius = w * 0.1;
+				const glint = ctx.createRadialGradient (ex, ey, 0, ex, ey, radius);
+				glint.addColorStop (0, `rgba(255, 60, 50, ${0.55 * pulse})`);
+				glint.addColorStop (1, 'rgba(255, 0, 0, 0)');
+				ctx.fillStyle = glint;
+				ctx.fillRect (ex - radius, ey - radius, radius * 2, radius * 2);
+			}
+			ctx.globalCompositeOperation = 'source-over';
+
+			ctx.strokeStyle = 'rgba(190, 180, 220, 0.25)';
+			ctx.lineWidth = Math.max (1, height / 300);
+			for (const step of footsteps) {
+				const age = t - step;
+				if (step > 0.9 && age > 0 && age < 0.7) {
+					const spread = age * 1.3;
+					ctx.globalAlpha = show * (1 - age / 0.7);
+					ctx.beginPath ();
+					ctx.ellipse (cx + Math.sin (step * 9) * rx * 0.3, cy + ry * 0.1, rx * 0.5 * spread, ry * 0.5 * spread, 0, 0, Math.PI * 2);
+					ctx.stroke ();
+				}
+			}
+			ctx.restore ();
+
+			ctx.save ();
+			ctx.globalAlpha = show * 0.35;
+			ctx.strokeStyle = 'rgba(255, 190, 110, 0.5)';
+			ctx.lineWidth = Math.max (1, height / 260);
+			ctx.beginPath ();
+			ctx.ellipse (cx, cy, rx, ry, 0, Math.PI * 1.05, Math.PI * 1.95);
+			ctx.stroke ();
+			ctx.restore ();
 		};
 
 		const drawArms = (t, run, phase) => {
@@ -844,6 +976,16 @@ monogatari.debug.level(5);
 			}
 			ctx.fillStyle = `rgba(0, 0, 0, ${0.85 * k})`;
 			ctx.fillRect (0, 0, width, height);
+
+			ctx.strokeStyle = `rgba(0, 0, 0, ${0.9 * k})`;
+			ctx.lineWidth = height * 0.012;
+			for (let i = 0; i < 16; i++) {
+				const x = width * (0.15 + 0.7 * i / 15);
+				ctx.beginPath ();
+				ctx.moveTo (x, -10);
+				ctx.quadraticCurveTo (x + Math.sin (i * 2.1) * 40, height * 0.2, x + Math.sin (i * 1.3) * 60, height * (0.3 + 0.12 * Math.sin (i * 3.7) ** 2));
+				ctx.stroke ();
+			}
 
 			const spacing = height * 0.3;
 			const eyeY = height * 0.36;
@@ -916,6 +1058,7 @@ monogatari.debug.level(5);
 			const heave = height * 0.006 * Math.sin (t * 7) * (1 - run);
 			const roll = 0.018 * run * Math.sin (phase * Math.PI) + 0.01 * Math.sin (t * 53) * shake;
 			const sway = width * 0.006 * run * Math.sin (phase * Math.PI);
+			const pitch = height * 0.08 * (smooth ((t - 1) / 0.35) - smooth ((t - 1.95) / 0.35));
 			const zoom = 1.05 + 0.05 * smooth ((t - time.charge) / (time.bite - time.charge));
 
 			ctx.setTransform (1, 0, 0, 1, 0, 0);
@@ -927,9 +1070,10 @@ monogatari.debug.level(5);
 				ctx.translate (width / 2, height / 2);
 				ctx.rotate (roll);
 				ctx.scale (zoom, zoom);
-				ctx.translate (-width / 2 + sway + Math.sin (t * 83) * width * 0.012 * shake, -height / 2 + bob + heave + Math.cos (t * 71) * height * 0.02 * shake);
+				ctx.translate (-width / 2 + sway + Math.sin (t * 83) * width * 0.012 * shake, -height / 2 + bob + heave - pitch + Math.cos (t * 71) * height * 0.02 * shake);
 				drawSky ();
 				drawRoad (cam);
+				drawPuddle (t);
 				drawBuildings (cam, t);
 				drawLamps (cam, t);
 				drawDust (t, cam);
@@ -965,7 +1109,9 @@ monogatari.debug.level(5);
 				}
 			}
 
-			drawGrain ();
+			if (quality === 2) {
+				drawGrain ();
+			}
 
 			const fade = 1 - smooth (t / 0.8);
 			if (fade > 0) {
@@ -974,9 +1120,19 @@ monogatari.debug.level(5);
 			}
 		};
 
+		sizeSprite ();
 		resize ();
 		window.addEventListener ('resize', resize);
-		return { render, destroy: () => window.removeEventListener ('resize', resize) };
+		return {
+			render,
+			destroy: () => window.removeEventListener ('resize', resize),
+			setQuality: (level) => {
+				quality = Math.max (0, Math.min (2, level));
+				sizeSprite ();
+				resize ();
+			},
+			getQuality: () => quality
+		};
 	};
 
 	const noiseBuffer = (audio) => {
@@ -1102,11 +1258,48 @@ monogatari.debug.level(5);
 		document.body.appendChild (intro);
 
 		const renderer = createRenderer (intro.querySelector ('canvas'));
-		let began = performance.now ();
 		let frame = 0;
 		let ready = false;
 
+		const frameCost = () => {
+			renderer.render (3.4);
+			const start = performance.now ();
+			for (const t of [3.4, 3.6, 4, 4.2]) {
+				renderer.render (t);
+			}
+			return (performance.now () - start) / 4;
+		};
+
+		renderer.setQuality (1);
+		const cost = frameCost ();
+		if (cost > 8) {
+			renderer.setQuality (0);
+		} else if (cost < 3) {
+			renderer.setQuality (2);
+			if (frameCost () > 8) {
+				renderer.setQuality (1);
+			}
+		}
+
+		let began = performance.now ();
+
+		let lastFrame = 0;
+		let counted = 0;
+		let spent = 0;
+
 		const tick = (now) => {
+			if (lastFrame) {
+				counted++;
+				spent += Math.min (now - lastFrame, 100);
+				if (counted >= 25) {
+					if (spent / counted > 30) {
+						renderer.setQuality (renderer.getQuality () - 1);
+					}
+					counted = 0;
+					spent = 0;
+				}
+			}
+			lastFrame = now;
 			renderer.render ((now - began) / 1000);
 			frame = requestAnimationFrame (tick);
 		};
