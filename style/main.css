@@ -320,7 +320,7 @@ quick-menu button:hover {
   font-size: clamp(2.4rem, 9vw, 5.5rem);
   font-weight: 500;
   letter-spacing: 0.04em;
-  text-shadow: 0 0 2.5rem rgba(0, 0, 0, 0.55);
+  text-shadow: 0 0 1rem rgba(0, 0, 0, 0.6);
   animation: resolve 1.4s ease-out 5.2s both;
 }
 
@@ -340,11 +340,9 @@ quick-menu button:hover {
 @keyframes resolve {
   from {
     opacity: 0;
-    filter: blur(10px);
   }
   to {
     opacity: 1;
-    filter: blur(0);
   }
 }
 
