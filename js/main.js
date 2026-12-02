@@ -1021,6 +1021,33 @@ monogatari.debug.level(5);
 		};
 	};
 
+	const theme = new Audio ('assets/music/theme.mp3');
+	theme.loop = true;
+	theme.preload = 'auto';
+	theme.volume = 0;
+	let themeTimer = 0;
+	let themeUnlocked = false;
+
+	const fadeTheme = (target, seconds) => {
+		clearInterval (themeTimer);
+		const from = theme.volume;
+		const since = performance.now ();
+		themeTimer = setInterval (() => {
+			const k = clamp ((performance.now () - since) / (seconds * 1000));
+			theme.volume = mix (from, target, k);
+			if (k >= 1) {
+				clearInterval (themeTimer);
+				if (target === 0) {
+					theme.pause ();
+				}
+			}
+		}, 50);
+	};
+
+	const playTheme = (volume, seconds) => {
+		Promise.resolve (theme.play ()).then (() => fadeTheme (volume, seconds)).catch (() => {});
+	};
+
 	const noiseBuffer = (audio) => {
 		const buffer = audio.createBuffer (1, audio.sampleRate, audio.sampleRate);
 		const data = buffer.getChannelData (0);
@@ -1248,6 +1275,7 @@ monogatari.debug.level(5);
 
 	const playIntro = (startButton) => {
 		playing = true;
+		fadeTheme (0, 0.5);
 
 		const intro = document.createElement ('div');
 		intro.className = 'intro';
@@ -1355,6 +1383,7 @@ monogatari.debug.level(5);
 				bypass = true;
 				startButton.click ();
 				bypass = false;
+				playTheme (0.3, 3);
 			}, 700);
 		};
 
@@ -1368,6 +1397,17 @@ monogatari.debug.level(5);
 			skipAhead ();
 		});
 	};
+
+	window.addEventListener ('click', (event) => {
+		if (themeUnlocked) {
+			return;
+		}
+		themeUnlocked = true;
+		const match = findMenuButton (event.target);
+		if (!match || match.kind !== 'start') {
+			playTheme (0.45, 2.5);
+		}
+	}, true);
 
 	window.addEventListener ('click', (event) => {
 		if (bypass || playing || busy) {
