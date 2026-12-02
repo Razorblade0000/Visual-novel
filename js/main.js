@@ -29,20 +29,24 @@ const { $_ready, $_ } = Monogatari;
 monogatari.debug.level(5);
 (() => {
 	const time = {
-		fall: 2,
-		land: 2.5,
-		stop: 3.4,
-		eyes: 3,
-		charge: 3.7,
-		bite: 4.45,
-		flood: 4.55,
-		floodEnd: 5.4,
-		ready: 6.4
+		photo: 0.4,
+		crush: 1.6,
+		drop: 1.95,
+		lift: 2,
+		liftEnd: 2.8,
+		glide: 2.7,
+		glance: 3.65,
+		away: 4.15,
+		turn: 5.55,
+		bite: 6.35,
+		flood: 6.4,
+		floodEnd: 7.2,
+		ready: 9.4
 	};
-	const fogColor = [46, 34, 58];
-	const eyeHeight = 1.65;
-	const stride = 3.3;
-	const maxTime = 9;
+	const strikes = [0.45, 1.6, 2.55, 3.6, 4.55, 5.4, 6.3];
+	const hall = { half: 2.1, ceiling: 4.4, eye: 1.75 };
+	const fogColor = [20, 11, 24];
+	const maxTime = 11;
 	const steps = 120;
 
 	const clamp = (value, min = 0, max = 1) => Math.min (max, Math.max (min, value));
@@ -63,112 +67,159 @@ monogatari.debug.level(5);
 		};
 	};
 
-	const speedAt = (t) => {
-		if (t < 0.7) {
-			return 9 * smooth (t / 0.7);
+	const flashAt = (t) => {
+		let level = 0;
+		for (const strike of strikes) {
+			const age = t - strike;
+			if (age < 0 || age > 1.2) {
+				continue;
+			}
+			level = Math.max (level, Math.exp (-age * 10));
+			if (age > 0.13) {
+				level = Math.max (level, 0.7 * Math.exp (-(age - 0.13) * 12));
+			}
 		}
-		if (t < time.land) {
-			return 9;
-		}
-		if (t < time.stop) {
-			return 9 * (1 - smooth ((t - time.land) / (time.stop - time.land)));
-		}
-		return 0;
+		return level;
 	};
 
-	const distances = [0];
-	for (let i = 1; i <= maxTime * steps; i++) {
-		distances.push (distances[i - 1] + speedAt (i / steps) / steps);
-	}
+	const devinStart = 30;
+	const gapAtTurn = 5;
+	const devinSpeed = (t) => {
+		if (t < 2.4) {
+			return 0;
+		}
+		if (t < 3.9) {
+			return 2.4;
+		}
+		return t < time.turn ? 6 : 0;
+	};
 
-	const distanceAt = (t) => {
+	const integrate = (speed) => {
+		const table = [0];
+		for (let i = 1; i <= maxTime * steps; i++) {
+			table.push (table[i - 1] + speed (i / steps) / steps);
+		}
+		return table;
+	};
+
+	const devinTable = integrate (devinSpeed).map ((distance) => distance + devinStart);
+	const lookup = (table, t) => {
 		const position = clamp (t, 0, maxTime) * steps;
-		const index = Math.min (Math.floor (position), distances.length - 2);
-		return mix (distances[index], distances[index + 1], position - index);
+		const index = Math.min (Math.floor (position), table.length - 2);
+		return mix (table[index], table[index + 1], position - index);
 	};
 
-	const footsteps = [];
-	for (let i = 1; i < time.stop * steps; i++) {
-		if (Math.floor (distances[i] / stride) > Math.floor (distances[i - 1] / stride)) {
-			footsteps.push (i / steps);
+	const rampEnd = time.glide + 2.1;
+	const rampArea = (until) => {
+		let area = 0;
+		for (let t = time.glide; t < until; t += 1 / steps) {
+			area += smooth ((t - time.glide) / 2.1) / steps;
+		}
+		return area;
+	};
+	const peak = (lookup (devinTable, time.turn) - gapAtTurn) / rampArea (time.turn);
+	const brakeEnd = time.turn + 0.25;
+	const gapAfterBrake = gapAtTurn - peak * 0.125;
+	const lunge = (gapAfterBrake - 0.5) / (time.bite - brakeEnd);
+
+	const cameraSpeed = (t) => {
+		if (t < time.glide) {
+			return 0;
+		}
+		if (t < time.turn) {
+			return peak * smooth ((t - time.glide) / 2.1);
+		}
+		if (t < brakeEnd) {
+			return peak * (1 - smooth ((t - time.turn) / 0.25));
+		}
+		return t < time.bite ? lunge : 0;
+	};
+
+	const cameraTable = integrate (cameraSpeed);
+	const cameraAt = (t) => lookup (cameraTable, t);
+	const devinAt = (t) => lookup (devinTable, t);
+
+	const stepTimes = [];
+	let walked = 0;
+	for (let i = 1; i < time.turn * steps; i++) {
+		const speed = devinSpeed (i / steps);
+		const before = Math.floor (walked / (speed > 3 ? 1.7 : 0.85));
+		walked += speed / steps;
+		if (speed > 0 && Math.floor (walked / (speed > 3 ? 1.7 : 0.85)) > before) {
+			stepTimes.push (i / steps);
 		}
 	}
 
-	const beats = [];
-	for (let beat = 1; beat < time.bite; beat += 0.85 - 0.43 * clamp ((beat - 1) / 3.4)) {
-		beats.push (beat);
-	}
-
-	const heartbeat = (t) => {
-		let pulse = 0;
-		for (const beat of beats) {
-			const age = t - beat;
-			if (age >= 0 && age < 0.6) {
-				pulse = Math.max (pulse, Math.exp (-age * 8));
-			}
-			const second = t - beat - 0.18;
-			if (second >= 0 && second < 0.6) {
-				pulse = Math.max (pulse, 0.6 * Math.exp (-second * 9));
-			}
+	const buildHall = () => {
+		const random = seeded (11);
+		const features = [];
+		for (let k = 0; k < 24; k++) {
+			features.push ({ kind: 'window', z: 8 + 7 * k, width: 1.5, seed: random () });
+			features.push ({ kind: 'lamp', side: -1, z: 11.5 + 7 * k });
 		}
-		return pulse;
+		for (let k = 0; k < 18; k++) {
+			features.push ({ kind: 'door', z: 10 + 9 * k, width: 1.2 });
+			features.push ({ kind: 'painting', z: 14.5 + 9 * k, width: 1.3 });
+			features.push ({ kind: 'lamp', side: 1, z: 12.25 + 9 * k });
+			features.push ({ kind: 'lamp', side: 1, z: 16.75 + 9 * k });
+		}
+		for (let k = 0; k < 30; k++) {
+			features.push ({ kind: 'beam', z: 4 + 5 * k });
+		}
+		for (let k = 0; k < 8; k++) {
+			features.push ({ kind: 'chandelier', z: 18 + 20 * k });
+		}
+		features.sort ((a, b) => b.z - a.z);
+
+		const drops = Array.from ({ length: 40 }, () => ({ u: random (), v: random (), speed: 0.8 + random () * 1.2 }));
+		const streaks = Array.from ({ length: 28 }, (_, i) => ({ angle: (i / 28) * Math.PI * 2 + random () * 0.2, inner: 0.25 + random () * 0.2, outer: 0.7 + random () * 0.4 }));
+		return { features, drops, streaks };
 	};
 
-	const buildWorld = () => {
-		const random = seeded (7);
-		const buildings = [];
-		const lamps = [];
-
-		for (const side of [-1, 1]) {
-			let z = -12;
-			while (z < 240) {
-				const length = 9 + random () * 14;
-				const height = 8 + random () * 14;
-				const windows = [];
-				for (let wz = 1.5; wz < length - 2; wz += 3) {
-					for (let wy = 3; wy < height - 2; wy += 3.4) {
-						if (random () < 0.22) {
-							windows.push ({ z: wz, y: wy, flicker: random () < 0.15 ? 5 + random () * 20 : 0 });
-						}
-					}
-				}
-				buildings.push ({ x: side * (7.5 + random () * 1.2), z0: z, z1: z + length, height, windows });
-				z += length + (random () < 0.3 ? 4 + random () * 6 : 0);
-			}
-		}
-
-		for (let i = 0; i < 16; i++) {
-			lamps.push ({ z: 6 + i * 15, side: i % 2 ? 1 : -1, flicker: random () < 0.3 ? 5 + random () * 20 : 0 });
-		}
-
-		buildings.sort ((a, b) => b.z0 - a.z0);
-
-		const drops = Array.from ({ length: 120 }, () => ({
-			x: random (),
-			y: random (),
-			speed: 0.9 + random () * 0.9,
-			length: 0.02 + random () * 0.03
-		}));
-
-		const puffs = Array.from ({ length: 28 }, () => ({
-			angle: random () * Math.PI * 2,
-			speed: 1.5 + random () * 3,
-			rise: 0.6 + random () * 1.2,
-			size: 0.5 + random () * 0.8
-		}));
-
-		return { buildings, lamps, drops, puffs, landZ: distanceAt (time.land) + 11 };
-	};
-
-	const createRenderer = (canvas) => {
+	const createRenderer = (canvas, portrait) => {
 		const ctx = canvas.getContext ('2d');
-		const world = buildWorld ();
-		let spriteScale = 300;
-		const spriteOrigin = { x: 400, y: 650 };
-		const sprite = document.createElement ('canvas');
-		const sc = sprite.getContext ('2d');
-		const mirror = document.createElement ('canvas');
-		const mc = mirror.getContext ('2d');
+		const world = buildHall ();
+		let quality = 1;
+		let width = 0;
+		let height = 0;
+		let focal = 0;
+		let centerX = 0;
+		let horizon = 0;
+
+		const resize = () => {
+			const ratio = [0.4, 0.6, Math.min (window.devicePixelRatio || 1, 2) * 0.6][quality];
+			width = Math.max (240, Math.round (canvas.clientWidth * ratio));
+			height = Math.max (135, Math.round (canvas.clientHeight * ratio));
+			canvas.width = width;
+			canvas.height = height;
+			focal = Math.max (width * 0.5, height * 0.8);
+			centerX = width / 2;
+			horizon = height * 0.46;
+		};
+
+		const project = (x, y, z) => {
+			const scale = focal / z;
+			return { x: centerX + x * scale, y: horizon + (hall.eye - y) * scale, scale };
+		};
+
+		const fogAt = (z) => clamp (z / 110) ** 0.7;
+
+		const shade = (base, z, alpha = 1) => {
+			const fog = fogAt (z);
+			const r = Math.round (mix (base[0], fogColor[0], fog));
+			const g = Math.round (mix (base[1], fogColor[1], fog));
+			const b = Math.round (mix (base[2], fogColor[2], fog));
+			return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+		};
+
+		const poly = (points) => {
+			ctx.beginPath ();
+			ctx.moveTo (points[0].x, points[0].y);
+			for (let i = 1; i < points.length; i++) {
+				ctx.lineTo (points[i].x, points[i].y);
+			}
+			ctx.closePath ();
+		};
 
 		const softCache = {};
 		const soft = (r, g, b) => {
@@ -188,838 +239,679 @@ monogatari.debug.level(5);
 			return softCache[key];
 		};
 
-		const blob = (image, x, y, rx, ry, alpha) => {
+		const glow = (image, x, y, rx, ry, alpha) => {
 			ctx.globalAlpha = alpha;
 			ctx.drawImage (image, x - rx, y - ry, rx * 2, ry * 2);
 		};
 
-		const sizeSprite = () => {
-			const factor = [0.4, 0.55, 1][quality];
-			spriteScale = 300 * factor;
-			spriteOrigin.x = 400 * factor;
-			spriteOrigin.y = 650 * factor;
-			sprite.width = Math.round (800 * factor);
-			sprite.height = Math.round (700 * factor);
-			mirror.width = sprite.width;
-			mirror.height = Math.round (400 * factor);
-			lastPaint = -1;
-		};
-		const portrait = new Image ();
-		let portraitReady = false;
-		portrait.onload = () => {
-			portraitReady = true;
-		};
-		portrait.src = 'assets/images/devin.webp';
-		let quality = 1;
-		let lastPaint = -1;
-		let width = 0;
-		let height = 0;
-		let focal = 0;
-		let centerX = 0;
-		let horizon = 0;
+		const drawPlanes = (cam, flash) => {
+			const near = 0.3;
+			const far = 140;
+			const half = hall.half;
+			const top = hall.ceiling;
 
-		const resize = () => {
-			const ratio = [0.4, 0.6, Math.min (window.devicePixelRatio || 1, 2) * 0.6][quality];
-			width = Math.max (240, Math.round (canvas.clientWidth * ratio));
-			height = Math.max (135, Math.round (canvas.clientHeight * ratio));
-			canvas.width = width;
-			canvas.height = height;
-			focal = Math.max (width * 0.55, height * 0.7);
-			centerX = width / 2;
-			horizon = height * 0.45;
-		};
+			const ceiling = ctx.createLinearGradient (0, project (0, top, near).y, 0, horizon);
+			ceiling.addColorStop (0, '#160c12');
+			ceiling.addColorStop (1, `rgb(${fogColor.join (',')})`);
+			ctx.fillStyle = ceiling;
+			ctx.fillRect (-width, -height * 2, width * 3, horizon + height * 2);
 
-		const project = (x, y, z) => {
-			const scale = focal / z;
-			return { x: centerX + x * scale, y: horizon + (eyeHeight - y) * scale, scale };
-		};
+			const floor = ctx.createLinearGradient (0, horizon, 0, project (0, 0, near).y);
+			floor.addColorStop (0, `rgb(${fogColor.join (',')})`);
+			floor.addColorStop (0.5, '#1c100d');
+			floor.addColorStop (1, '#2a1812');
+			ctx.fillStyle = floor;
+			ctx.fillRect (-width, horizon, width * 3, height * 3);
 
-		const fogAt = (z) => clamp ((z - 6) / 100) ** 0.8;
-
-		const shade = (base, z, alpha = 1) => {
-			const fog = fogAt (z);
-			const r = Math.round (mix (base[0], fogColor[0], fog));
-			const g = Math.round (mix (base[1], fogColor[1], fog));
-			const b = Math.round (mix (base[2], fogColor[2], fog));
-			return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-		};
-
-		const quad = (points) => {
-			ctx.beginPath ();
-			ctx.moveTo (points[0].x, points[0].y);
-			for (let i = 1; i < points.length; i++) {
-				ctx.lineTo (points[i].x, points[i].y);
-			}
-			ctx.closePath ();
-		};
-
-		const drawSky = () => {
-			const sky = ctx.createLinearGradient (0, 0, 0, horizon);
-			sky.addColorStop (0, '#07050c');
-			sky.addColorStop (1, `rgb(${fogColor.join (',')})`);
-			ctx.fillStyle = sky;
-			ctx.fillRect (-width, -height, width * 3, height * 3);
-
-			const moonX = centerX + height * 0.04;
-			const moonY = horizon - height * 0.27;
-			const glow = ctx.createRadialGradient (moonX, moonY, 0, moonX, moonY, height * 0.3);
-			glow.addColorStop (0, 'rgba(230, 223, 207, 0.35)');
-			glow.addColorStop (1, 'rgba(230, 223, 207, 0)');
-			ctx.fillStyle = glow;
-			ctx.fillRect (moonX - height * 0.3, moonY - height * 0.3, height * 0.6, height * 0.6);
-			ctx.fillStyle = '#e6dfcf';
-			ctx.beginPath ();
-			ctx.arc (moonX, moonY, height * 0.035, 0, Math.PI * 2);
-			ctx.fill ();
-		};
-
-		const drawRoad = (cam) => {
-			const far = 240;
-			const near = 0.4;
-			const road = ctx.createLinearGradient (0, horizon, 0, height);
-			road.addColorStop (0, `rgb(${fogColor.join (',')})`);
-			road.addColorStop (0.35, '#16121c');
-			road.addColorStop (1, '#07060a');
-			ctx.fillStyle = road;
-			ctx.fillRect (-width, horizon, width * 3, height * 2);
-
-			ctx.fillStyle = shade ([26, 22, 32], 12);
 			for (const side of [-1, 1]) {
-				quad ([
-					project (side * 5, 0, near),
-					project (side * 8.5, 0, near),
-					project (side * 8.5, 0, far),
-					project (side * 5, 0, far)
-				]);
+				const edge = project (side * half, 0, near).x;
+				const wall = ctx.createLinearGradient (edge, 0, centerX, 0);
+				wall.addColorStop (0, '#3a1018');
+				wall.addColorStop (0.6, '#2a0c14');
+				wall.addColorStop (1, `rgb(${fogColor.join (',')})`);
+				ctx.fillStyle = wall;
+				poly ([project (side * half, 0, near), project (side * half, top, near), project (side * half, top, far), project (side * half, 0, far)]);
 				ctx.fill ();
-			}
 
-			for (let k = Math.floor (cam / 6) - 1; k < Math.floor (cam / 6) + 40; k++) {
-				const z0 = k * 6 - cam;
-				const z1 = z0 + 2.5;
-				if (z1 < near) {
-					continue;
-				}
-				const start = Math.max (z0, near);
-				ctx.fillStyle = shade ([150, 142, 128], start, 0.55);
-				quad ([
-					project (-0.12, 0, start),
-					project (0.12, 0, start),
-					project (0.12, 0, z1),
-					project (-0.12, 0, z1)
-				]);
+				const wainscot = ctx.createLinearGradient (edge, 0, centerX, 0);
+				wainscot.addColorStop (0, '#241410');
+				wainscot.addColorStop (1, `rgb(${fogColor.join (',')})`);
+				ctx.fillStyle = wainscot;
+				poly ([project (side * half, 0, near), project (side * half, 1, near), project (side * half, 1, far), project (side * half, 0, far)]);
 				ctx.fill ();
-			}
-
-			ctx.save ();
-			ctx.globalCompositeOperation = 'lighter';
-			for (const lamp of world.lamps) {
-				const z = lamp.z - cam;
-				if (z < 1 || z > 120) {
-					continue;
-				}
-				const pool = project (lamp.side * 3.6, 0, z);
-				const front = project (0, 0, Math.max (z - 3.5, 0.4));
-				const back = project (0, 0, z + 3.5);
-				const ry = Math.abs (front.y - back.y) / 2;
-				const rx = 5 * pool.scale;
-				const fade = (1 - fogAt (z) * 0.7) * clamp (z / 14);
-				ctx.fillStyle = `rgba(255, 190, 110, ${0.14 * fade})`;
+				ctx.strokeStyle = 'rgba(150, 110, 50, 0.35)';
+				ctx.lineWidth = Math.max (1, height / 300);
 				ctx.beginPath ();
-				ctx.ellipse (pool.x, pool.y, rx, ry, 0, 0, Math.PI * 2);
-				ctx.fill ();
-
-				if (quality > 0) {
-					const streak = ctx.createLinearGradient (0, pool.y, 0, pool.y + height * 0.3);
-					streak.addColorStop (0, `rgba(255, 190, 110, ${0.2 * fade})`);
-					streak.addColorStop (1, 'rgba(255, 190, 110, 0)');
-					ctx.fillStyle = streak;
-					ctx.fillRect (pool.x - 0.35 * pool.scale, pool.y, 0.7 * pool.scale, height * 0.3);
-				}
-			}
-			ctx.restore ();
-		};
-
-		const drawBuildings = (cam, t) => {
-			for (const building of world.buildings) {
-				const near = building.z0 - cam;
-				const far = building.z1 - cam;
-				if (far <= 0.5 || near > 200) {
-					continue;
-				}
-				const start = Math.max (near, 0.5);
-				const mid = (start + far) / 2;
-
-				if (near > 0.5) {
-					const outer = building.x * 3.5;
-					ctx.fillStyle = shade ([14, 12, 20], near);
-					quad ([
-						project (building.x, 0, near),
-						project (outer, 0, near),
-						project (outer, building.height, near),
-						project (building.x, building.height, near)
-					]);
-					ctx.fill ();
-				}
-
-				ctx.fillStyle = shade ([9, 8, 13], mid);
-				quad ([
-					project (building.x, 0, start),
-					project (building.x, building.height, start),
-					project (building.x, building.height, far),
-					project (building.x, 0, far)
-				]);
-				ctx.fill ();
-
-				for (let index = 0; index < building.windows.length; index += quality === 0 ? 2 : 1) {
-					const window = building.windows[index];
-					const z0 = building.z0 + window.z - cam;
-					const z1 = z0 + 1.3;
-					if (z0 < 0.6) {
-						continue;
-					}
-					const on = window.flicker ? (Math.sin (t * 23 + window.flicker) > 0.1 ? 1 : 0.15) : 1;
-					ctx.fillStyle = shade ([245, 190, 110], z0, 0.85 * on);
-					quad ([
-						project (building.x, window.y, z0),
-						project (building.x, window.y + 1.5, z0),
-						project (building.x, window.y + 1.5, z1),
-						project (building.x, window.y, z1)
-					]);
-					ctx.fill ();
-				}
-			}
-		};
-
-		const drawLamps = (cam, t) => {
-			for (const lamp of world.lamps) {
-				const z = lamp.z - cam;
-				if (z < 0.5 || z > (quality === 0 ? 90 : 150)) {
-					continue;
-				}
-				const base = project (lamp.side * 5.6, 0, z);
-				const top = project (lamp.side * 5.6, 6.4, z);
-				const head = project (lamp.side * 4.6, 6.6, z);
-				const strength = lamp.flicker ? (Math.sin (t * 19 + lamp.flicker) > -0.2 ? 1 : 0.25) : 1;
-
-				ctx.strokeStyle = shade ([6, 5, 9], z);
-				ctx.lineWidth = Math.max (1, 0.16 * base.scale);
-				ctx.beginPath ();
-				ctx.moveTo (base.x, base.y);
-				ctx.lineTo (top.x, top.y);
-				ctx.lineTo (head.x, head.y);
+				ctx.moveTo (project (side * half, 1, near).x, project (side * half, 1, near).y);
+				ctx.lineTo (project (side * half, 1, far).x, project (side * half, 1, far).y);
 				ctx.stroke ();
 
-				const radius = Math.min (height * 0.5, Math.max (8, 3.4 * head.scale));
-				ctx.save ();
-				ctx.globalCompositeOperation = 'lighter';
-				const glow = ctx.createRadialGradient (head.x, head.y, 0, head.x, head.y, radius);
-				glow.addColorStop (0, `rgba(255, 214, 150, ${0.95 * strength})`);
-				glow.addColorStop (0.25, `rgba(255, 176, 90, ${0.4 * strength})`);
-				glow.addColorStop (1, 'rgba(255, 150, 60, 0)');
-				ctx.fillStyle = glow;
-				ctx.fillRect (head.x - radius, head.y - radius, radius * 2, radius * 2);
-				ctx.restore ();
-			}
-		};
-
-		const drawFigure = (c, t, pose) => {
-			const { sway, reach, hem, rim, lit } = pose;
-			const dark = '#050309';
-			const pale = '#8f8291';
-			c.lineJoin = 'round';
-			c.lineCap = 'round';
-			c.lineWidth = 0.022;
-			c.strokeStyle = rim;
-
-			const wide = 0.3 + 0.26 * sway;
-			c.beginPath ();
-			c.moveTo (-0.27, 1.6);
-			c.bezierCurveTo (-0.5, 1.45, -wide * 1.15, 0.9, -wide, hem + 0.1);
-			const teeth = 6;
-			for (let i = 0; i < teeth; i++) {
-				const x0 = -wide + (2 * wide * i) / teeth;
-				const x1 = -wide + (2 * wide * (i + 1)) / teeth;
-				const drop = 0.1 + 0.07 * Math.sin (t * 5 + i * 1.7);
-				c.lineTo ((x0 + x1) / 2, hem - drop);
-				c.lineTo (x1, hem + 0.1);
-			}
-			c.bezierCurveTo (wide * 1.15, 0.9, 0.5, 1.45, 0.27, 1.6);
-			c.closePath ();
-			const cloth = c.createLinearGradient (0, 1.6, 0, hem);
-			cloth.addColorStop (0, '#07040a');
-			cloth.addColorStop (1, '#17070b');
-			c.fillStyle = cloth;
-			c.fill ();
-			c.stroke ();
-
-			c.fillStyle = dark;
-			for (const side of [-1, 1]) {
-				c.beginPath ();
-				c.moveTo (side * 0.04, 0.95);
-				c.lineTo (side * 0.17, 0.95);
-				c.lineTo (side * 0.14, 0.12);
-				c.lineTo (side * 0.23, 0);
-				c.lineTo (side * 0.04, 0);
-				c.lineTo (side * 0.06, 0.12);
-				c.closePath ();
-				c.fill ();
-				c.stroke ();
-			}
-
-			const coat = c.createLinearGradient (0, 1.55, 0, 0.35);
-			coat.addColorStop (0, '#0d0a12');
-			coat.addColorStop (1, '#040207');
-			c.fillStyle = coat;
-			c.beginPath ();
-			c.moveTo (-0.25, 1.56);
-			c.bezierCurveTo (-0.28, 1.4, -0.2, 1.2, -0.18, 1.02);
-			c.bezierCurveTo (-0.24, 0.8, -0.34, 0.55, -0.4 - 0.05 * sway, 0.36);
-			c.lineTo (-0.02, 0.41);
-			c.lineTo (0.02, 0.41);
-			c.lineTo (0.4 + 0.05 * sway, 0.36);
-			c.bezierCurveTo (0.34, 0.55, 0.24, 0.8, 0.18, 1.02);
-			c.bezierCurveTo (0.2, 1.2, 0.28, 1.4, 0.25, 1.56);
-			c.closePath ();
-			c.fill ();
-			c.stroke ();
-
-			c.save ();
-			c.globalAlpha = 0.5;
-			c.beginPath ();
-			c.moveTo (0, 1.3);
-			c.lineTo (0, 0.42);
-			c.stroke ();
-			c.restore ();
-
-			c.fillStyle = dark;
-			for (const side of [-1, 1]) {
-				c.beginPath ();
-				c.moveTo (side * 0.24, 1.55);
-				c.lineTo (side * 0.33, 1.82);
-				c.lineTo (side * 0.12, 1.64);
-				c.lineTo (side * 0.06, 1.57);
-				c.closePath ();
-				c.fill ();
-				c.stroke ();
-			}
-
-			for (const side of [-1, 1]) {
-				const shoulder = [side * 0.24, 1.52];
-				const elbow = [mix (side * 0.33, side * 0.52, reach), mix (1.12, 1.45, reach)];
-				const wrist = [mix (side * 0.3, side * 0.64, reach), mix (0.72, 1.86, reach)];
-				for (const [width, color] of [[0.15, rim], [0.12, dark]]) {
-					c.strokeStyle = color;
-					c.lineWidth = width;
-					c.beginPath ();
-					c.moveTo (shoulder[0], shoulder[1]);
-					c.lineTo (elbow[0], elbow[1]);
-					c.stroke ();
-				}
-				for (const [width, color] of [[0.12, rim], [0.09, dark]]) {
-					c.strokeStyle = color;
-					c.lineWidth = width;
-					c.beginPath ();
-					c.moveTo (elbow[0], elbow[1]);
-					c.lineTo (wrist[0], wrist[1]);
-					c.stroke ();
-				}
-
-				const angle = Math.atan2 (wrist[1] - elbow[1], wrist[0] - elbow[0]);
-				c.save ();
-				c.globalAlpha = lit;
-				c.fillStyle = pale;
-				c.beginPath ();
-				c.ellipse (wrist[0], wrist[1], 0.035, 0.05, angle + Math.PI / 2, 0, Math.PI * 2);
-				c.fill ();
-				c.strokeStyle = '#b3a6b5';
-				c.lineWidth = 0.014;
-				for (let finger = 0; finger < 4; finger++) {
-					const spread = angle + (finger - 1.5) * 0.28;
-					c.beginPath ();
-					c.moveTo (wrist[0] + Math.cos (angle) * 0.03, wrist[1] + Math.sin (angle) * 0.03);
-					c.lineTo (wrist[0] + Math.cos (spread) * 0.17, wrist[1] + Math.sin (spread) * 0.17);
-					c.stroke ();
-				}
-				c.restore ();
-			}
-
-			c.strokeStyle = rim;
-			c.lineWidth = 0.02;
-			c.fillStyle = '#3c3340';
-			c.fillRect (-0.045, 1.58, 0.09, 0.1);
-
-			c.save ();
-			c.globalAlpha = lit;
-			const face = c.createRadialGradient (0.01, 1.77, 0.01, 0, 1.75, 0.15);
-			face.addColorStop (0, '#aa9eac');
-			face.addColorStop (0.6, '#6d6070');
-			face.addColorStop (1, '#1c1422');
-			c.fillStyle = face;
-			c.beginPath ();
-			c.ellipse (0, 1.75, 0.085, 0.125, 0, 0, Math.PI * 2);
-			c.fill ();
-			c.stroke ();
-			c.fillStyle = 'rgba(10, 5, 12, 0.55)';
-			for (const side of [-1, 1]) {
-				c.beginPath ();
-				c.ellipse (side * 0.048, 1.71, 0.02, 0.045, 0, 0, Math.PI * 2);
-				c.fill ();
-			}
-			c.restore ();
-
-			c.fillStyle = '#040207';
-			c.beginPath ();
-			c.moveTo (-0.1, 1.76);
-			c.bezierCurveTo (-0.12, 1.95, 0.12, 1.95, 0.1, 1.76);
-			c.lineTo (0.09, 1.82);
-			c.lineTo (0, 1.85);
-			c.lineTo (-0.09, 1.82);
-			c.closePath ();
-			c.fill ();
-			for (const side of [-1, 1]) {
-				c.beginPath ();
-				c.moveTo (side * 0.095, 1.78);
-				c.quadraticCurveTo (side * 0.13, 1.7, side * 0.12, 1.58);
-				c.lineTo (side * 0.09, 1.7);
-				c.closePath ();
-				c.fill ();
-			}
-
-			c.fillStyle = '#040207';
-			c.beginPath ();
-			c.moveTo (-0.1, 1.88);
-			c.bezierCurveTo (-0.21, 1.8, -0.2, 1.45, -0.13, 1.2);
-			c.lineTo (-0.1, 1.3);
-			c.lineTo (-0.08, 1.17);
-			c.lineTo (-0.05, 1.3);
-			c.lineTo (-0.03, 1.2);
-			c.bezierCurveTo (0, 1.45, 0.012, 1.6, 0.012, 1.7);
-			c.bezierCurveTo (0.01, 1.8, -0.02, 1.86, -0.03, 1.9);
-			c.closePath ();
-			c.fill ();
-			c.beginPath ();
-			c.moveTo (0.1, 1.88);
-			c.bezierCurveTo (0.2, 1.8, 0.19, 1.45, 0.13, 1.2);
-			c.lineTo (0.1, 1.3);
-			c.lineTo (0.08, 1.17);
-			c.lineTo (0.06, 1.32);
-			c.bezierCurveTo (0.066, 1.5, 0.068, 1.6, 0.066, 1.7);
-			c.bezierCurveTo (0.06, 1.8, 0.05, 1.86, 0.04, 1.9);
-			c.closePath ();
-			c.fill ();
-
-			c.fillStyle = '#0a0509';
-			for (const side of [-1, 1]) {
-				c.beginPath ();
-				c.ellipse (side * 0.04, 1.775, 0.028, 0.013, side * -0.25, 0, Math.PI * 2);
-				c.fill ();
-			}
-
-			c.strokeStyle = '#1a0508';
-			c.lineWidth = 0.008;
-			c.beginPath ();
-			c.moveTo (-0.03, 1.69);
-			c.lineTo (0.03, 1.69);
-			c.stroke ();
-			if (t >= time.eyes) {
-				c.fillStyle = '#efe4d8';
-				for (const side of [-1, 1]) {
-					c.beginPath ();
-					c.moveTo (side * 0.02 - 0.008, 1.69);
-					c.lineTo (side * 0.02 + 0.008, 1.69);
-					c.lineTo (side * 0.02, 1.665);
-					c.closePath ();
-					c.fill ();
-				}
-			}
-		};
-
-		const vampireState = (t) => {
-			if (t < time.fall) {
-				return null;
-			}
-			const cam = distanceAt (t);
-			const distance = world.landZ - cam;
-			const state = { cam, z: distance, lift: 0, stretch: 1, squash: 1, charge: 0, tilt: 0 };
-
-			if (t < time.land) {
-				const k = (t - time.fall) / (time.land - time.fall);
-				state.lift = mix (18, 0, k * k);
-				state.stretch = 1.2;
-			} else if (t < time.land + 0.7) {
-				state.squash = 0.72 + 0.28 * smooth ((t - time.land - 0.1) / 0.5);
-			} else if (t >= time.charge - 0.2 && t < time.charge) {
-				state.squash = mix (1, 0.82, smooth ((t - (time.charge - 0.2)) / 0.2));
-			}
-
-			if (t >= time.charge) {
-				const k = clamp ((t - time.charge) / (time.bite - time.charge));
-				state.z = mix (distance, 1.1, k ** 2.2);
-				state.lift = Math.sin (k * Math.PI) * 0.9;
-				state.charge = smooth (k);
-				state.squash = mix (0.82, 1, smooth ((t - time.charge) / 0.12));
-				state.stretch = 1 + 0.15 * state.charge;
-				state.tilt = 0.08 * state.charge * Math.sin (k * 9);
-			}
-			return state;
-		};
-
-		const paintSprite = (t, state) => {
-			const absolute = state.cam + state.z;
-			const charge = state.charge;
-			const pose = {
-				sway: 1 + 0.08 * Math.sin (t * 6) + 1.1 * charge,
-				reach: t < time.land ? 0.7 : smooth ((t - time.charge) / 0.35),
-				hem: t < time.land ? 1.2 : mix (0.9, 0.05, smooth ((t - time.land) / 0.5)),
-				rim: 'rgba(150, 120, 170, 0.55)',
-				lit: 0.75
-			};
-
-			sc.setTransform (1, 0, 0, 1, 0, 0);
-			sc.globalCompositeOperation = 'source-over';
-			sc.clearRect (0, 0, sprite.width, sprite.height);
-			sc.setTransform (spriteScale, 0, 0, -spriteScale, spriteOrigin.x, spriteOrigin.y);
-			drawFigure (sc, t, pose);
-			sc.setTransform (1, 0, 0, 1, 0, 0);
-
-			sc.globalCompositeOperation = 'source-atop';
-			let lamp = null;
-			for (const candidate of world.lamps) {
-				if (!lamp || Math.abs (candidate.z - absolute) < Math.abs (lamp.z - absolute)) {
-					lamp = candidate;
-				}
-			}
-			const strength = clamp (1 - Math.abs (lamp.z - absolute) / 22);
-			const warm = sc.createLinearGradient (spriteOrigin.x + lamp.side * spriteScale * 1.2, 0, spriteOrigin.x - lamp.side * spriteScale * 0.13, 0);
-			warm.addColorStop (0, `rgba(255, 180, 100, ${0.4 * strength})`);
-			warm.addColorStop (0.5, `rgba(255, 180, 100, ${0.08 * strength})`);
-			warm.addColorStop (1, 'rgba(255, 180, 100, 0)');
-			sc.fillStyle = warm;
-			sc.fillRect (0, 0, sprite.width, sprite.height);
-
-			const moon = sc.createLinearGradient (0, spriteScale * 0.07, 0, spriteScale * 0.93);
-			moon.addColorStop (0, 'rgba(190, 180, 235, 0.3)');
-			moon.addColorStop (1, 'rgba(190, 180, 235, 0)');
-			sc.fillStyle = moon;
-			sc.fillRect (0, 0, sprite.width, sprite.height);
-
-			sc.fillStyle = `rgba(${fogColor.join (', ')}, ${fogAt (state.z) * 0.5})`;
-			sc.fillRect (0, 0, sprite.width, sprite.height);
-
-			if (t >= time.eyes) {
-				const glow = clamp ((t - time.eyes) / 0.4);
-				sc.globalCompositeOperation = 'lighter';
-				for (const side of [1]) {
-					const ex = spriteOrigin.x + side * 0.04 * spriteScale;
-					const ey = spriteOrigin.y - 1.775 * spriteScale;
-					const radius = 0.16 * spriteScale * (0.6 + glow * 0.6);
-					const halo = sc.createRadialGradient (ex, ey, 0, ex, ey, radius);
-					halo.addColorStop (0, `rgba(255, 60, 50, ${glow})`);
-					halo.addColorStop (0.3, `rgba(255, 30, 30, ${0.5 * glow})`);
-					halo.addColorStop (1, 'rgba(255, 0, 0, 0)');
-					sc.fillStyle = halo;
-					sc.fillRect (ex - radius, ey - radius, radius * 2, radius * 2);
-				}
-			}
-			sc.globalCompositeOperation = 'source-over';
-		};
-
-		const placeSprite = (image, state, alpha, offsetY = 0) => {
-			const body = project (0, state.lift, state.z);
-			const unit = body.scale;
-			ctx.save ();
-			ctx.globalAlpha = alpha;
-			ctx.translate (body.x, body.y + offsetY);
-			ctx.rotate (state.tilt);
-			ctx.scale (unit * 0.9 / spriteScale, unit * state.squash * state.stretch * 1.07 / spriteScale);
-			ctx.drawImage (image, -spriteOrigin.x, -spriteOrigin.y);
-			ctx.restore ();
-		};
-
-		const drawMist = (t, cam, front) => {
-			const age = t - time.land;
-			if (age < 0) {
-				return;
-			}
-			const fade = clamp (age / 0.6) * (1 - smooth ((t - time.bite + 0.2) / 0.3));
-			if (fade <= 0) {
-				return;
-			}
-			const image = soft (150, 135, 170);
-			for (let i = 0; i < (quality === 0 ? 3 : 7); i++) {
-				const x = (i - 3) * 0.28 + Math.sin (t * 0.8 + i * 1.9) * 0.25;
-				const z = world.landZ - cam + (front ? -0.35 : 0.3) + Math.cos (i * 2.3) * 0.3;
-				if (z < 0.8) {
-					continue;
-				}
-				const p = project (x, 0.18 + 0.05 * Math.sin (t + i), z);
-				const rx = 0.6 * p.scale;
-				blob (image, p.x, p.y, rx, rx * 0.36, (front ? 0.07 : 0.1) * fade);
-			}
-			ctx.globalAlpha = 1;
-		};
-
-		const drawVampire = (t, cam) => {
-			const state = vampireState (t);
-			if (!state || state.z < 1.3) {
-				return;
-			}
-			if (quality === 2 || t - lastPaint >= 0.08 || t < lastPaint) {
-				paintSprite (t, state);
-				lastPaint = t;
-			}
-
-			const ground = project (0, 0, state.z);
-			const unit = ground.scale;
-			const near = project (0, 0, Math.max (state.z - 0.5, 0.4));
-			const far = project (0, 0, state.z + 0.5);
-			const shadow = 0.6 * clamp (1 - state.lift / 5);
-			if (shadow > 0) {
-				blob (soft (0, 0, 0), ground.x, ground.y, 0.75 * unit, Math.max (2, Math.abs (near.y - far.y) * 0.6), shadow);
-				ctx.globalAlpha = 1;
-			}
-
-			if (quality === 2 && state.lift < 0.4 && t >= time.land) {
-				mc.setTransform (1, 0, 0, 1, 0, 0);
-				mc.globalCompositeOperation = 'source-over';
-				mc.clearRect (0, 0, mirror.width, mirror.height);
-				mc.setTransform (1, 0, 0, -1, 0, spriteOrigin.y);
-				mc.drawImage (sprite, 0, 0);
-				mc.setTransform (1, 0, 0, 1, 0, 0);
-				mc.globalCompositeOperation = 'destination-in';
-				const fade = mc.createLinearGradient (0, 0, 0, mirror.height);
-				fade.addColorStop (0, 'rgba(0, 0, 0, 0.32)');
-				fade.addColorStop (1, 'rgba(0, 0, 0, 0)');
-				mc.fillStyle = fade;
-				mc.fillRect (0, 0, mirror.width, mirror.height);
-				mc.globalCompositeOperation = 'source-over';
-
-				ctx.save ();
-				ctx.translate (ground.x, ground.y);
-				ctx.scale (unit * 0.9 / spriteScale, unit * state.squash * state.stretch * 1.07 / spriteScale);
-				ctx.drawImage (mirror, -spriteOrigin.x, 0);
-				ctx.restore ();
-			}
-
-			if (quality === 2 && state.charge > 0) {
-				for (let i = 3; i >= 1; i--) {
-					const earlier = vampireState (t - i * 0.03);
-					if (earlier && earlier.z > state.z) {
-						placeSprite (sprite, earlier, 0.16 / i);
-					}
-				}
-			}
-
-			placeSprite (sprite, state, 1);
-		};
-
-		const drawDust = (t, cam) => {
-			const age = t - time.land;
-			if (age < 0 || age > 1.6) {
-				return;
-			}
-			const image = soft (120, 105, 130);
-			const count = quality === 0 ? 10 : quality === 1 ? 16 : 28;
-			for (let i = 0; i < count; i++) {
-				const puff = world.puffs[i];
-				const reach = puff.speed * (1 - Math.exp (-age * 2.2)) / 2.2;
-				const x = Math.cos (puff.angle) * reach;
-				const z = world.landZ - cam + Math.sin (puff.angle) * reach;
-				if (z < 0.8) {
-					continue;
-				}
-				const p = project (x, 0.25 + puff.rise * age * 0.4, z);
-				const radius = (puff.size + age * 1.4) * p.scale * 0.5;
-				blob (image, p.x, p.y, radius, radius, 0.3 * Math.exp (-age * 1.8));
-			}
-			ctx.globalAlpha = 1;
-		};
-
-		const drawRain = (t) => {
-			ctx.strokeStyle = 'rgba(190, 200, 230, 0.16)';
-			ctx.lineWidth = Math.max (1, height / 360);
-			ctx.beginPath ();
-			const count = quality === 0 ? 40 : quality === 1 ? 80 : 120;
-			for (let i = 0; i < count; i++) {
-				const drop = world.drops[i];
-				const x = (((drop.x - t * 0.08 * drop.speed) % 1) + 1) % 1 * width;
-				const y = ((drop.y + t * drop.speed * 1.3) % 1) * height;
-				ctx.moveTo (x, y);
-				ctx.lineTo (x - width * 0.01, y + drop.length * height);
-			}
-			ctx.stroke ();
-		};
-
-		const drawPuddle = (t) => {
-			const show = smooth ((t - 1) / 0.4) * (1 - smooth ((t - time.land) / 0.3));
-			if (show <= 0 || !portraitReady) {
-				return;
-			}
-			const cx = centerX;
-			const cy = height * 0.9;
-			const rx = width * 0.21;
-			const ry = height * 0.19;
-
-			let ripple = 0;
-			for (const step of footsteps) {
-				if (step > 0.9 && step < t) {
-					ripple = Math.max (ripple, Math.exp (-(t - step) * 5));
-				}
-			}
-			if (t >= time.land) {
-				ripple += 4 * Math.exp (-(t - time.land) * 5);
-			}
-
-			ctx.save ();
-			ctx.beginPath ();
-			ctx.ellipse (cx, cy, rx, ry, 0, 0, Math.PI * 2);
-			ctx.clip ();
-
-			const water = ctx.createRadialGradient (cx, cy, 0, cx, cy, rx);
-			water.addColorStop (0, 'rgb(38, 30, 56)');
-			water.addColorStop (1, 'rgb(12, 9, 18)');
-			ctx.globalAlpha = show;
-			ctx.fillStyle = water;
-			ctx.fillRect (cx - rx, cy - ry, rx * 2, ry * 2);
-
-			const h = ry * 3;
-			const w = h * portrait.width / portrait.height;
-			const left = cx - w * 0.5;
-			const top = cy - h * 0.36;
-			const slice = quality === 0 ? portrait.height : 6;
-			ctx.globalAlpha = show * 0.78;
-			for (let sy = 0; sy < portrait.height; sy += slice) {
-				const dx = quality === 0 ? 0 : Math.sin (sy * 0.09 + t * 7) * w * 0.012 * (1 + ripple * 3);
-				ctx.drawImage (portrait, 0, sy, portrait.width, slice, left + dx, top + sy * h / portrait.height, w, slice * h / portrait.height + 0.5);
-			}
-
-			ctx.globalAlpha = show;
-			ctx.fillStyle = 'rgba(24, 20, 52, 0.45)';
-			ctx.fillRect (cx - rx, cy - ry, rx * 2, ry * 2);
-
-			const edge = ctx.createRadialGradient (cx, cy, rx * 0.45, cx, cy, rx);
-			edge.addColorStop (0, 'rgba(10, 8, 16, 0)');
-			edge.addColorStop (1, 'rgba(10, 8, 16, 0.95)');
-			ctx.fillStyle = edge;
-			ctx.fillRect (cx - rx, cy - ry, rx * 2, ry * 2);
-
-			ctx.globalCompositeOperation = 'lighter';
-			const pulse = 0.45 + heartbeat (t);
-			for (const [fx, fy] of [[0.57, 0.24], [0.7, 0.255]]) {
-				const ex = left + fx * w;
-				const ey = top + fy * h;
-				const radius = w * 0.1;
-				const glint = ctx.createRadialGradient (ex, ey, 0, ex, ey, radius);
-				glint.addColorStop (0, `rgba(255, 60, 50, ${0.55 * pulse})`);
-				glint.addColorStop (1, 'rgba(255, 0, 0, 0)');
-				ctx.fillStyle = glint;
-				ctx.fillRect (ex - radius, ey - radius, radius * 2, radius * 2);
-			}
-			ctx.globalCompositeOperation = 'source-over';
-
-			ctx.strokeStyle = 'rgba(190, 180, 220, 0.25)';
-			ctx.lineWidth = Math.max (1, height / 300);
-			for (const step of footsteps) {
-				const age = t - step;
-				if (step > 0.9 && age > 0 && age < 0.7) {
-					const spread = age * 1.3;
-					ctx.globalAlpha = show * (1 - age / 0.7);
+				if (quality > 0) {
+					ctx.strokeStyle = 'rgba(0, 0, 0, 0.18)';
 					ctx.beginPath ();
-					ctx.ellipse (cx + Math.sin (step * 9) * rx * 0.3, cy + ry * 0.1, rx * 0.5 * spread, ry * 0.5 * spread, 0, 0, Math.PI * 2);
+					for (let z = Math.ceil (cam / 0.9) * 0.9 - cam; z < 70; z += 0.9) {
+						if (z < near) {
+							continue;
+						}
+						const a = project (side * half, 1.05, z);
+						const b = project (side * half, top - 0.3, z);
+						ctx.moveTo (a.x, a.y);
+						ctx.lineTo (b.x, b.y);
+					}
 					ctx.stroke ();
 				}
 			}
-			ctx.restore ();
 
+			const end = 130 - cam;
+			if (end > 0.5) {
+				const brightness = 0.1 + flash * 0.5;
+				ctx.fillStyle = `rgb(${Math.round (30 + 140 * brightness)}, ${Math.round (22 + 150 * brightness)}, ${Math.round (40 + 190 * brightness)})`;
+				poly ([project (-half, 0.3, end), project (-half, top, end), project (half, top, end), project (half, 0.3, end)]);
+				ctx.fill ();
+			}
+
+			ctx.fillStyle = 'rgb(96, 14, 26)';
+			const carpet = ctx.createLinearGradient (0, horizon, 0, project (0, 0, near).y);
+			carpet.addColorStop (0, `rgb(${fogColor.join (',')})`);
+			carpet.addColorStop (0.4, '#5a0c18');
+			carpet.addColorStop (1, '#7a1220');
+			ctx.fillStyle = carpet;
+			poly ([project (-0.7, 0, near), project (0.7, 0, near), project (0.7, 0, far), project (-0.7, 0, far)]);
+			ctx.fill ();
+
+			for (const side of [-1, 1]) {
+				ctx.fillStyle = 'rgba(176, 134, 60, 0.55)';
+				poly ([project (side * 0.62, 0, near), project (side * 0.68, 0, near), project (side * 0.68, 0, far), project (side * 0.62, 0, far)]);
+				ctx.fill ();
+			}
+
+			for (let z = Math.ceil (cam / 1.4) * 1.4 - cam; z < 45; z += 1.4) {
+				if (z < near + 0.4) {
+					continue;
+				}
+				ctx.fillStyle = shade ([170, 130, 60], z, 0.35);
+				poly ([project (0, 0, z - 0.4), project (0.3, 0, z), project (0, 0, z + 0.4), project (-0.3, 0, z)]);
+				ctx.fill ();
+			}
+
+			if (quality > 0) {
+				ctx.strokeStyle = 'rgba(0, 0, 0, 0.3)';
+				ctx.lineWidth = Math.max (1, height / 400);
+				ctx.beginPath ();
+				for (let k = -5; k <= 5; k++) {
+					if (Math.abs (k * 0.35) < 0.7) {
+						continue;
+					}
+					const a = project (k * 0.38, 0, near);
+					const b = project (k * 0.38, 0, 90);
+					ctx.moveTo (a.x, a.y);
+					ctx.lineTo (b.x, b.y);
+				}
+				for (let z = Math.ceil (cam) - cam; z < 40; z += 1) {
+					if (z < near) {
+						continue;
+					}
+					const a = project (-half, 0, z);
+					const b = project (half, 0, z);
+					ctx.moveTo (a.x, a.y);
+					ctx.lineTo (b.x, b.y);
+				}
+				ctx.stroke ();
+			}
+
+			if (flash > 0.02) {
+				ctx.fillStyle = `rgba(160, 190, 255, ${flash * 0.28})`;
+				for (const offset of [0, 7]) {
+					const base = 8 + Math.ceil ((cam - 8 - offset) / 7) * 7 + offset;
+					const z0 = Math.max (base - cam, near);
+					ctx.beginPath ();
+					const a = project (-half, 0, z0);
+					const b = project (0.7, 0, z0 + 2.6);
+					const c = project (0.7, 0, z0 + 4.4);
+					const d = project (-half, 0, z0 + 1.6);
+					ctx.moveTo (a.x, a.y);
+					ctx.lineTo (b.x, b.y);
+					ctx.lineTo (c.x, c.y);
+					ctx.lineTo (d.x, d.y);
+					ctx.closePath ();
+					ctx.fill ();
+					break;
+				}
+			}
+		};
+
+		const drawFeature = (feature, cam, t, flash) => {
+			const zr = feature.z - cam;
+			if (zr > 125 || zr < 0.5) {
+				return;
+			}
+			const w = feature.width || 0.5;
+			const z0 = Math.max (zr - w / 2, 0.35);
+			const z1 = zr + w / 2;
+			if (z1 < 0.45) {
+				return;
+			}
+			const half = hall.half;
+
+			if (feature.kind === 'window') {
+				const x = -half;
+				const corners = [project (x, 0.9, z0), project (x, 3.3, z0), project (x, 3.3, z1), project (x, 0.9, z1)];
+				const pts = [corners[0], corners[1]];
+				for (let i = 1; i < 6; i++) {
+					const u = i / 6;
+					pts.push (project (x, 3.3 + 0.5 * Math.sin (Math.PI * u), mix (z0, z1, u)));
+				}
+				pts.push (corners[2], corners[3]);
+				const lit = clamp (flash * 1.2 + 0.05);
+				ctx.fillStyle = `rgb(${Math.round (mix (14, 205, lit))}, ${Math.round (mix (20, 218, lit))}, ${Math.round (mix (40, 255, lit))})`;
+				poly (pts);
+				ctx.fill ();
+
+				const mapping = (u, v) => ({
+					x: mix (mix (corners[0].x, corners[3].x, u), mix (corners[1].x, corners[2].x, u), v),
+					y: mix (mix (corners[0].y, corners[3].y, u), mix (corners[1].y, corners[2].y, u), v)
+				});
+				const size = Math.abs (corners[1].y - corners[0].y);
+				if (size > 12) {
+					ctx.save ();
+					poly (pts);
+					ctx.clip ();
+					ctx.strokeStyle = `rgba(200, 215, 255, ${0.25 + lit * 0.2})`;
+					ctx.lineWidth = Math.max (1, size / 160);
+					ctx.beginPath ();
+					const count = quality === 0 ? 3 : quality === 1 ? 6 : 10;
+					for (let i = 0; i < count; i++) {
+						const drop = world.drops[(i + Math.floor (feature.seed * 20)) % world.drops.length];
+						const v = 1 - ((drop.v + t * drop.speed) % 1);
+						const a = mapping (drop.u, v);
+						const b = mapping (Math.min (1, drop.u + 0.04), Math.min (1, v + 0.14));
+						ctx.moveTo (a.x, a.y);
+						ctx.lineTo (b.x, b.y);
+					}
+					ctx.stroke ();
+					ctx.restore ();
+				}
+
+				ctx.strokeStyle = shade ([22, 12, 8], zr);
+				ctx.lineWidth = Math.max (1, 0.07 * corners[0].scale);
+				poly (pts);
+				ctx.stroke ();
+				const m1 = mapping (0.5, 0);
+				const m2 = mapping (0.5, 1);
+				const m3 = mapping (0, 0.55);
+				const m4 = mapping (1, 0.55);
+				ctx.beginPath ();
+				ctx.moveTo (m1.x, m1.y);
+				ctx.lineTo (m2.x, m2.y);
+				ctx.moveTo (m3.x, m3.y);
+				ctx.lineTo (m4.x, m4.y);
+				ctx.stroke ();
+
+				ctx.fillStyle = shade ([84, 12, 24], zr);
+				const before = Math.max (z0 - 0.4, 0.5);
+				if (z0 > before + 0.05) {
+					poly ([project (x, 0.2, before), project (x, 4, before), project (x, 4, z0), project (x, 0.2, z0)]);
+					ctx.fill ();
+				}
+				if (z1 > 0.5) {
+					poly ([project (x, 0.2, z1), project (x, 4, z1), project (x, 4, z1 + 0.4), project (x, 0.2, z1 + 0.4)]);
+					ctx.fill ();
+				}
+			} else if (feature.kind === 'door') {
+				const x = half;
+				ctx.fillStyle = shade ([40, 24, 18], zr);
+				poly ([project (x, 0, z0), project (x, 2.5, z0), project (x, 2.5, z1), project (x, 0, z1)]);
+				ctx.fill ();
+				ctx.strokeStyle = shade ([96, 62, 36], zr, 0.8);
+				ctx.lineWidth = Math.max (1, 0.05 * project (x, 0, z0).scale);
+				ctx.stroke ();
+				ctx.fillStyle = shade ([26, 15, 12], zr);
+				poly ([project (x, 0.25, mix (z0, z1, 0.15)), project (x, 1.1, mix (z0, z1, 0.15)), project (x, 1.1, mix (z0, z1, 0.85)), project (x, 0.25, mix (z0, z1, 0.85))]);
+				ctx.fill ();
+				poly ([project (x, 1.4, mix (z0, z1, 0.15)), project (x, 2.25, mix (z0, z1, 0.15)), project (x, 2.25, mix (z0, z1, 0.85)), project (x, 1.4, mix (z0, z1, 0.85))]);
+				ctx.fill ();
+				const handle = project (x, 1.1, mix (z0, z1, 0.12));
+				ctx.fillStyle = `rgba(200, 160, 80, ${0.5 + flash * 0.5})`;
+				ctx.beginPath ();
+				ctx.arc (handle.x, handle.y, Math.max (1, 0.05 * handle.scale), 0, Math.PI * 2);
+				ctx.fill ();
+			} else if (feature.kind === 'painting') {
+				const x = half;
+				ctx.fillStyle = shade ([126, 96, 42], zr);
+				poly ([project (x, 1.3, z0), project (x, 2.9, z0), project (x, 2.9, z1), project (x, 1.3, z1)]);
+				ctx.fill ();
+				const inset = (w * 0.08);
+				ctx.fillStyle = shade ([24 + flash * 40, 17 + flash * 34, 22 + flash * 40], zr);
+				poly ([project (x, 1.42, z0 + inset), project (x, 2.78, z0 + inset), project (x, 2.78, z1 - inset), project (x, 1.42, z1 - inset)]);
+				ctx.fill ();
+				const face = project (x, 2.25, zr);
+				ctx.fillStyle = shade ([54, 40, 44], zr, 0.8);
+				ctx.beginPath ();
+				ctx.ellipse (face.x, face.y, Math.max (1, 0.18 * face.scale * 0.35), Math.max (1, 0.3 * face.scale * 0.5), 0, 0, Math.PI * 2);
+				ctx.fill ();
+			} else if (feature.kind === 'lamp') {
+				if (zr < 0.6) {
+					return;
+				}
+				const p = project (feature.side * (half - 0.12), 2.3, zr);
+				const flicker = 0.82 + 0.18 * Math.sin (t * 13 + feature.z * 3);
+				ctx.save ();
+				ctx.globalCompositeOperation = 'lighter';
+				const reach = Math.min (height * 0.5, Math.max (6, 0.9 * p.scale));
+				glow (soft (255, 168, 90), p.x, p.y, reach, reach, 0.55 * flicker);
+				ctx.restore ();
+				ctx.globalAlpha = 1;
+				ctx.fillStyle = `rgba(255, 224, 160, ${flicker})`;
+				ctx.beginPath ();
+				ctx.arc (p.x, p.y, Math.max (1, 0.035 * p.scale), 0, Math.PI * 2);
+				ctx.fill ();
+			} else if (feature.kind === 'beam') {
+				ctx.fillStyle = shade ([26, 15, 12], zr);
+				poly ([project (-half, hall.ceiling - 0.3, zr), project (half, hall.ceiling - 0.3, zr), project (half, hall.ceiling, zr), project (-half, hall.ceiling, zr)]);
+				ctx.fill ();
+			} else if (feature.kind === 'chandelier') {
+				if (zr < 0.8) {
+					return;
+				}
+				const p = project (0, 3.3, zr);
+				const top = project (0, hall.ceiling, zr);
+				const flicker = 0.85 + 0.15 * Math.sin (t * 9 + feature.z);
+				ctx.strokeStyle = shade ([60, 44, 30], zr);
+				ctx.lineWidth = Math.max (1, 0.02 * p.scale);
+				ctx.beginPath ();
+				ctx.moveTo (top.x, top.y);
+				ctx.lineTo (p.x, p.y);
+				ctx.stroke ();
+				ctx.strokeStyle = shade ([150, 110, 60], zr);
+				ctx.beginPath ();
+				ctx.ellipse (p.x, p.y, 0.5 * p.scale, 0.12 * p.scale, 0, 0, Math.PI * 2);
+				ctx.stroke ();
+				ctx.save ();
+				ctx.globalCompositeOperation = 'lighter';
+				const reach = Math.min (height * 0.6, Math.max (8, 1.8 * p.scale));
+				glow (soft (255, 176, 96), p.x, p.y, reach, reach * 0.7, 0.5 * flicker);
+				ctx.restore ();
+				ctx.globalAlpha = 1;
+			}
+		};
+
+		const ppm = 250;
+		const spriteW = 256;
+		const spriteH = 520;
+		const footX = 128;
+		const footY = 505;
+		const frontBase = document.createElement ('canvas');
+		const backBase = document.createElement ('canvas');
+		const devin = document.createElement ('canvas');
+		for (const sheet of [frontBase, backBase, devin]) {
+			sheet.width = spriteW;
+			sheet.height = spriteH;
+		}
+		const dc = devin.getContext ('2d');
+		let devinReady = false;
+
+		const buildDevin = () => {
+			if (devinReady || !(portrait.complete && portrait.naturalWidth > 0)) {
+				return;
+			}
+			devinReady = true;
+
+			const f = frontBase.getContext ('2d');
+			f.setTransform (ppm, 0, 0, -ppm, footX, footY);
+			const coat = f.createLinearGradient (0, 1.05, 0, 0.42);
+			coat.addColorStop (0, '#2f5a49');
+			coat.addColorStop (1, '#1d3a30');
+			f.fillStyle = coat;
+			f.beginPath ();
+			f.moveTo (-0.3, 1.05);
+			f.lineTo (0.3, 1.05);
+			f.lineTo (0.4, 0.42);
+			f.lineTo (-0.4, 0.42);
+			f.closePath ();
+			f.fill ();
+			f.fillStyle = '#c4aa7e';
+			f.fillRect (-0.2, 0.84, 0.09, 0.06);
+			f.fillRect (-0.2, 0.7, 0.09, 0.06);
+			f.fillStyle = '#1b1517';
+			f.fillRect (-0.17, 0.1, 0.14, 0.34);
+			f.fillRect (0.03, 0.1, 0.14, 0.34);
+			f.fillStyle = '#0e0b0c';
+			f.fillRect (-0.2, 0, 0.18, 0.12);
+			f.fillRect (0.02, 0, 0.18, 0.12);
+
+			const pw = 0.9 * ppm;
+			const ph = pw * portrait.naturalHeight / portrait.naturalWidth;
+			const temp = document.createElement ('canvas');
+			temp.width = Math.round (pw);
+			temp.height = Math.round (ph);
+			const tc = temp.getContext ('2d');
+			tc.drawImage (portrait, 0, 0, temp.width, temp.height);
+			tc.globalCompositeOperation = 'destination-out';
+			const fade = tc.createLinearGradient (0, ph - 26, 0, ph);
+			fade.addColorStop (0, 'rgba(0, 0, 0, 0)');
+			fade.addColorStop (1, 'rgba(0, 0, 0, 1)');
+			tc.fillStyle = fade;
+			tc.fillRect (0, ph - 26, pw, 26);
+			f.setTransform (1, 0, 0, 1, 0, 0);
+			f.drawImage (temp, footX - pw / 2, footY - 1.9 * ppm);
+
+			const b = backBase.getContext ('2d');
+			b.setTransform (ppm, 0, 0, -ppm, footX, footY);
+			b.fillStyle = '#46464c';
+			b.beginPath ();
+			b.moveTo (-0.2, 1.5);
+			b.lineTo (-0.46, 1.66);
+			b.lineTo (-0.5, 2);
+			b.lineTo (-0.28, 2);
+			b.lineTo (-0.12, 1.7);
+			b.closePath ();
+			b.fill ();
+			const back = b.createLinearGradient (0, 1.55, 0, 0.42);
+			back.addColorStop (0, '#2f5a49');
+			back.addColorStop (1, '#1d3a30');
+			b.fillStyle = back;
+			b.beginPath ();
+			b.moveTo (-0.32, 1.55);
+			b.lineTo (0.32, 1.55);
+			b.lineTo (0.26, 1.02);
+			b.lineTo (0.42, 0.42);
+			b.lineTo (-0.42, 0.42);
+			b.lineTo (-0.26, 1.02);
+			b.closePath ();
+			b.fill ();
+			b.strokeStyle = '#17302a';
+			b.lineWidth = 0.02;
+			b.beginPath ();
+			b.moveTo (0, 1.5);
+			b.lineTo (0, 0.42);
+			b.stroke ();
+			b.strokeStyle = '#231819';
+			b.lineWidth = 0.075;
+			b.beginPath ();
+			b.moveTo (-0.3, 1.5);
+			b.lineTo (0.28, 0.8);
+			b.stroke ();
+			b.fillStyle = '#2a4a3b';
+			b.beginPath ();
+			b.moveTo (-0.2, 1.52);
+			b.lineTo (0.2, 1.52);
+			b.lineTo (0.1, 1.66);
+			b.lineTo (-0.1, 1.66);
+			b.closePath ();
+			b.fill ();
+			b.fillStyle = '#1d1418';
+			b.fillRect (-0.08, 1.6, 0.16, 0.08);
+			b.fillStyle = '#d6c5a2';
+			b.fillRect (-0.05, 1.66, 0.1, 0.08);
+			b.beginPath ();
+			b.ellipse (-0.125, 1.78, 0.03, 0.04, 0, 0, Math.PI * 2);
+			b.ellipse (0.125, 1.78, 0.03, 0.04, 0, 0, Math.PI * 2);
+			b.fill ();
+			b.fillStyle = '#5c2f29';
+			b.beginPath ();
+			b.ellipse (0, 1.82, 0.13, 0.15, 0, 0, Math.PI * 2);
+			b.fill ();
+			b.strokeStyle = '#7a4034';
+			b.lineWidth = 0.014;
+			for (let i = 0; i < 6; i++) {
+				b.beginPath ();
+				b.moveTo (-0.09 + i * 0.036, 1.7);
+				b.lineTo (-0.08 + i * 0.036 + Math.sin (i * 2) * 0.03, 1.95);
+				b.stroke ();
+			}
+		};
+
+		const frontness = (t) => {
+			const ramp = (start, length) => clamp ((t - start) / length);
+			if (t < time.glance) {
+				return 0;
+			}
+			if (t < time.away - 0.25) {
+				return ramp (time.glance, 0.25);
+			}
+			if (t < time.away) {
+				return 1 - ramp (time.away - 0.25, 0.25);
+			}
+			if (t < time.turn - 0.3) {
+				return 0;
+			}
+			return ramp (time.turn - 0.3, 0.3);
+		};
+
+		const paintDevin = (view, phase, flash, dark) => {
+			dc.setTransform (1, 0, 0, 1, 0, 0);
+			dc.globalCompositeOperation = 'source-over';
+			dc.clearRect (0, 0, spriteW, spriteH);
+			if (view === 'back') {
+				dc.setTransform (ppm, 0, 0, -ppm, footX, footY);
+				dc.lineCap = 'round';
+				for (const side of [-1, 1]) {
+					const swing = Math.sin (phase * Math.PI + (side > 0 ? 0 : Math.PI)) * 0.45;
+					const hipX = side * 0.1;
+					const footPoint = [hipX + Math.sin (swing) * 0.5, 0.5 - Math.cos (swing) * 0.5 + Math.max (0, -Math.sin (swing)) * 0.08];
+					dc.strokeStyle = '#1b1517';
+					dc.lineWidth = 0.15;
+					dc.beginPath ();
+					dc.moveTo (hipX, 0.5);
+					dc.lineTo (footPoint[0], footPoint[1]);
+					dc.stroke ();
+					dc.strokeStyle = '#0e0b0c';
+					dc.lineWidth = 0.17;
+					dc.beginPath ();
+					dc.moveTo (mix (hipX, footPoint[0], 0.78), mix (0.5, footPoint[1], 0.78));
+					dc.lineTo (footPoint[0], footPoint[1]);
+					dc.stroke ();
+				}
+				dc.setTransform (1, 0, 0, 1, 0, 0);
+				dc.drawImage (backBase, 0, 0);
+			} else {
+				dc.drawImage (frontBase, 0, 0);
+			}
+			dc.globalCompositeOperation = 'source-atop';
+			dc.fillStyle = `rgba(8, 5, 18, ${dark})`;
+			dc.fillRect (0, 0, spriteW, spriteH);
+			if (flash > 0.02) {
+				dc.fillStyle = `rgba(170, 195, 255, ${flash * 0.6})`;
+				dc.fillRect (0, 0, spriteW, spriteH);
+			}
+			dc.fillStyle = 'rgba(255, 160, 80, 0.07)';
+			dc.fillRect (0, 0, spriteW, spriteH);
+			dc.globalCompositeOperation = 'source-over';
+		};
+
+		const drawDevin = (t, gap, flash) => {
+			if (!devinReady || gap < 0.5) {
+				return;
+			}
+			const front = frontness (t);
+			const view = front >= 0.5 ? 'front' : 'back';
+			const facing = Math.max (0.08, Math.abs (Math.cos (front * Math.PI)));
+			const running = t >= 3.9 && t < time.turn - 0.3;
+			const cadence = running ? 3.5 : 2.8;
+			const phase = t * cadence;
+			const weave = 0.3 * Math.sin (t * 1.7) * (t < time.turn ? 1 : 0);
+			const ground = project (weave, 0, gap);
+			const unit = ground.scale;
+			const dark = clamp (0.52 - smooth ((gap < 8 ? 8 - gap : 0) / 8) * 0.25, 0.2, 0.55);
+			paintDevin (view, phase, flash, dark);
+
+			const bob = (t >= 2.4 && t < time.turn - 0.3) ? Math.abs (Math.sin (phase * Math.PI)) * 0.05 * unit : 0;
+			const sway = (t >= 2.4 && t < time.turn - 0.3) ? Math.sin (phase * Math.PI) * 0.03 : 0;
+			const lean = running ? 0.08 : 0;
+
+			glow (soft (0, 0, 0), ground.x, ground.y, 0.7 * unit, Math.max (2, 0.12 * unit), 0.55);
+			ctx.globalAlpha = 1;
 			ctx.save ();
-			ctx.globalAlpha = show * 0.35;
-			ctx.strokeStyle = 'rgba(255, 190, 110, 0.5)';
-			ctx.lineWidth = Math.max (1, height / 260);
+			ctx.translate (ground.x, ground.y - bob);
+			ctx.rotate (sway + lean * (view === 'back' ? 1 : 0));
+			ctx.scale (facing * unit / ppm, unit / ppm);
+			ctx.drawImage (devin, -footX, -footY);
+			ctx.restore ();
+		};
+
+		const drawHand = (x, y, size, angle, curl, side) => {
+			ctx.save ();
+			ctx.translate (x, y);
+			ctx.rotate (angle);
+			ctx.scale (side, 1);
+
+			ctx.fillStyle = '#1d0c12';
 			ctx.beginPath ();
-			ctx.ellipse (cx, cy, rx, ry, 0, Math.PI * 1.05, Math.PI * 1.95);
+			ctx.moveTo (-0.42 * size, 0.1 * size);
+			ctx.lineTo (0.42 * size, 0.1 * size);
+			ctx.lineTo (0.75 * size, 3.4 * size);
+			ctx.lineTo (-0.75 * size, 3.4 * size);
+			ctx.closePath ();
+			ctx.fill ();
+			ctx.fillStyle = 'rgba(214, 204, 194, 0.85)';
+			ctx.beginPath ();
+			ctx.moveTo (-0.46 * size, 0.04 * size);
+			for (let i = 0; i <= 6; i++) {
+				ctx.lineTo ((-0.46 + i * 0.153) * size, (0.04 + (i % 2) * 0.1) * size);
+			}
+			ctx.lineTo (0.46 * size, 0.3 * size);
+			ctx.lineTo (-0.46 * size, 0.3 * size);
+			ctx.closePath ();
+			ctx.fill ();
+
+			const skin = ctx.createLinearGradient (-0.4 * size, 0, 0.4 * size, 0);
+			skin.addColorStop (0, '#6f6475');
+			skin.addColorStop (0.5, '#aa9daf');
+			skin.addColorStop (1, '#7a6f80');
+			ctx.fillStyle = skin;
+			ctx.beginPath ();
+			ctx.ellipse (0, -0.38 * size, 0.36 * size, 0.5 * size, 0, 0, Math.PI * 2);
+			ctx.fill ();
+
+			const lengths = [0.62, 0.78, 0.74, 0.56];
+			const fractions = [0.45, 0.32, 0.23];
+			ctx.lineCap = 'round';
+			for (let i = 0; i < 4; i++) {
+				let px = (i - 1.5) * 0.19 * size;
+				let py = -0.8 * size;
+				const lean = (i - 1.5) * 0.1;
+				let angleNow = lean;
+				const joints = [[px, py]];
+				for (let seg = 0; seg < 3; seg++) {
+					angleNow = lean + curl * seg * 0.6 * (i < 2 ? 1 : 0.7);
+					const length = lengths[i] * size * fractions[seg] * (1 - curl * 0.18);
+					px += Math.sin (angleNow) * length;
+					py -= Math.cos (angleNow) * length;
+					joints.push ([px, py]);
+				}
+				for (const [lineWidth, color] of [[0.15, '#33283a'], [0.115, '#a095a6']]) {
+					ctx.strokeStyle = color;
+					ctx.lineWidth = lineWidth * size;
+					ctx.beginPath ();
+					ctx.moveTo (joints[0][0], joints[0][1]);
+					for (let j = 1; j < joints.length; j++) {
+						ctx.lineTo (joints[j][0], joints[j][1]);
+					}
+					ctx.stroke ();
+				}
+				ctx.fillStyle = '#0c0709';
+				const tipX = joints[3][0];
+				const tipY = joints[3][1];
+				ctx.beginPath ();
+				ctx.moveTo (tipX - Math.cos (angleNow) * 0.05 * size, tipY - Math.sin (angleNow) * 0.05 * size);
+				ctx.lineTo (tipX + Math.cos (angleNow) * 0.05 * size, tipY + Math.sin (angleNow) * 0.05 * size);
+				ctx.lineTo (tipX + Math.sin (angleNow) * 0.2 * size, tipY - Math.cos (angleNow) * 0.2 * size);
+				ctx.closePath ();
+				ctx.fill ();
+			}
+
+			ctx.strokeStyle = '#33283a';
+			ctx.lineWidth = 0.16 * size;
+			ctx.beginPath ();
+			ctx.moveTo (0.3 * size, -0.3 * size);
+			ctx.lineTo (0.62 * size, -0.62 * size - curl * 0.1 * size);
+			ctx.lineTo (0.7 * size, -0.95 * size);
+			ctx.stroke ();
+			ctx.strokeStyle = '#a095a6';
+			ctx.lineWidth = 0.12 * size;
 			ctx.stroke ();
 			ctx.restore ();
 		};
 
-		const drawArms = (t, run, phase) => {
-			const alpha = clamp (run * 1.6);
-			if (alpha <= 0) {
-				return;
+		const handPose = (t) => {
+			const sway = Math.sin (t * 2.2) * 0.012;
+			const hunt = { lx: width * 0.15, ly: height * (1.08 + sway), rx: width * 0.85, ry: height * (1.08 - sway), angle: 0.18, size: height * 0.24, curl: 0.25 };
+			if (t < time.drop) {
+				const photoY = height * 1.14;
+				return { lx: width * 0.5 - height * 0.26, ly: photoY, rx: width * 0.5 + height * 0.26, ry: photoY, angle: 0.28, size: height * 0.26, curl: 0.35 + 0.5 * smooth ((t - time.crush) / 0.25) };
 			}
-			ctx.save ();
-			ctx.globalAlpha = alpha;
-			for (const side of [-1, 1]) {
-				const swing = Math.sin ((phase + (side > 0 ? 0 : 0.5)) * Math.PI);
-				const x = centerX + side * width * 0.3;
-				const y = height * (1.0 - 0.07 * swing);
-				ctx.fillStyle = '#0a090d';
-				ctx.beginPath ();
-				ctx.moveTo (x + side * width * 0.1, height * 1.05);
-				ctx.lineTo (x + side * width * 0.2, height * 1.05);
-				ctx.lineTo (x + side * width * 0.02, y);
-				ctx.lineTo (x - side * width * 0.03, y);
-				ctx.closePath ();
-				ctx.fill ();
-				ctx.fillStyle = '#2b2226';
-				ctx.beginPath ();
-				ctx.ellipse (x, y - height * 0.02, width * 0.028, height * 0.05, side * 0.3, 0, Math.PI * 2);
-				ctx.fill ();
-			}
-			ctx.restore ();
+			const reach = smooth ((t - (time.turn - 0.3)) / 0.5);
+			const settle = smooth ((t - time.drop) / 0.5);
+			const from = { lx: width * 0.5 - height * 0.26, ly: height * 1.14, rx: width * 0.5 + height * 0.26, ry: height * 1.14, angle: 0.28, size: height * 0.26, curl: 0.85 };
+			const rest = {
+				lx: mix (from.lx, hunt.lx, settle),
+				ly: mix (from.ly, hunt.ly, settle),
+				rx: mix (from.rx, hunt.rx, settle),
+				ry: mix (from.ry, hunt.ry, settle),
+				angle: mix (from.angle, hunt.angle, settle),
+				size: mix (from.size, hunt.size, settle),
+				curl: mix (from.curl, hunt.curl, settle)
+			};
+			return {
+				lx: mix (rest.lx, width * 0.24, reach),
+				ly: mix (rest.ly, height * 1.02, reach),
+				rx: mix (rest.rx, width * 0.76, reach),
+				ry: mix (rest.ry, height * 1.02, reach),
+				angle: mix (rest.angle, 0.2, reach),
+				size: mix (rest.size, height * 0.3, reach),
+				curl: mix (rest.curl, 0.9, reach)
+			};
 		};
 
-		const drawBite = (t) => {
-			const k = smooth ((t - (time.bite - 0.2)) / 0.2);
-			if (k <= 0) {
+		const drawHands = (t) => {
+			if (t >= time.bite - 0.04) {
 				return;
 			}
-			ctx.fillStyle = `rgba(0, 0, 0, ${0.85 * k})`;
-			ctx.fillRect (0, 0, width, height);
+			const pose = handPose (t);
+			drawHand (pose.lx, pose.ly, pose.size, pose.angle, pose.curl, 1);
+			drawHand (pose.rx, pose.ry, pose.size, -pose.angle, pose.curl, -1);
+		};
 
-			ctx.strokeStyle = `rgba(0, 0, 0, ${0.9 * k})`;
-			ctx.lineWidth = height * 0.012;
-			for (let i = 0; i < 16; i++) {
-				const x = width * (0.15 + 0.7 * i / 15);
+		const drawPhoto = (t, flash) => {
+			if (!(portrait.complete && portrait.naturalWidth > 0) || t > time.drop + 1) {
+				return;
+			}
+			const age = Math.max (0, t - time.drop);
+			const crush = smooth ((t - time.crush) / 0.25);
+			const ch = height * 0.6;
+			const cw = ch * 0.8;
+			const tremble = Math.sin (t * 31) * height * 0.003 * (1 + crush * 3);
+			const fall = age * age * height * 2.2;
+			ctx.save ();
+			ctx.translate (width / 2 + tremble, height * 0.46 + fall);
+			ctx.rotate (-0.05 + age * 1.6 * (t < time.drop ? 0 : 1) + Math.sin (t * 3) * 0.01);
+			ctx.scale (1 - crush * 0.08, 1 - crush * 0.04);
+			ctx.fillStyle = 'rgba(0, 0, 0, 0.55)';
+			ctx.fillRect (-cw / 2 + 6, -ch / 2 + 9, cw, ch);
+			ctx.fillStyle = '#d9d0ba';
+			ctx.fillRect (-cw / 2, -ch / 2, cw, ch);
+			const inner = cw * 0.88;
+			const picture = inner * portrait.naturalHeight / portrait.naturalWidth;
+			ctx.drawImage (portrait, -inner / 2, -ch / 2 + cw * 0.06, inner, picture);
+			ctx.fillStyle = 'rgba(70, 36, 30, 0.85)';
+			ctx.font = `${Math.round (ch * 0.075)}px "EB Garamond", Georgia, serif`;
+			ctx.textAlign = 'center';
+			ctx.fillText ('Devin', 0, ch / 2 - ch * 0.07);
+			if (crush > 0) {
+				ctx.strokeStyle = `rgba(60, 45, 40, ${0.5 * crush})`;
+				ctx.lineWidth = Math.max (1, height / 260);
 				ctx.beginPath ();
-				ctx.moveTo (x, -10);
-				ctx.quadraticCurveTo (x + Math.sin (i * 2.1) * 40, height * 0.2, x + Math.sin (i * 1.3) * 60, height * (0.3 + 0.12 * Math.sin (i * 3.7) ** 2));
+				ctx.moveTo (-cw * 0.45, -ch * 0.3);
+				ctx.lineTo (cw * 0.1, ch * 0.2);
+				ctx.moveTo (cw * 0.4, -ch * 0.4);
+				ctx.lineTo (-cw * 0.05, ch * 0.1);
+				ctx.moveTo (-cw * 0.3, ch * 0.3);
+				ctx.lineTo (cw * 0.35, ch * 0.05);
 				ctx.stroke ();
 			}
-
-			const spacing = height * 0.3;
-			const eyeY = height * 0.36;
-			ctx.save ();
-			ctx.globalCompositeOperation = 'lighter';
-			for (const side of [-1, 1]) {
-				const ex = centerX + side * spacing * 0.5;
-				const radius = height * 0.2 * k;
-				const halo = ctx.createRadialGradient (ex, eyeY, 0, ex, eyeY, radius);
-				halo.addColorStop (0, `rgba(255, 70, 55, ${k})`);
-				halo.addColorStop (0.35, `rgba(255, 30, 30, ${0.55 * k})`);
-				halo.addColorStop (1, 'rgba(255, 0, 0, 0)');
-				ctx.fillStyle = halo;
-				ctx.fillRect (ex - radius, eyeY - radius, radius * 2, radius * 2);
-			}
+			ctx.fillStyle = `rgba(5, 3, 12, ${clamp (0.74 - flash * 0.8)})`;
+			ctx.fillRect (-cw / 2, -ch / 2, cw, ch);
 			ctx.restore ();
-
-			const mouthY = height * 0.74;
-			const mouth = ctx.createRadialGradient (centerX, mouthY, 0, centerX, mouthY, height * 0.36);
-			mouth.addColorStop (0, `rgba(70, 4, 8, ${k})`);
-			mouth.addColorStop (1, 'rgba(0, 0, 0, 0)');
-			ctx.fillStyle = mouth;
-			ctx.fillRect (0, height * 0.4, width, height * 0.6);
-
-			ctx.fillStyle = `rgba(238, 228, 214, ${k})`;
-			for (const side of [-1, 1]) {
-				const fx = centerX + side * height * 0.14;
-				ctx.beginPath ();
-				ctx.moveTo (fx - height * 0.04, height * 0.58);
-				ctx.lineTo (fx + height * 0.04, height * 0.58);
-				ctx.lineTo (fx, height * 0.82);
-				ctx.closePath ();
-				ctx.fill ();
-			}
 		};
 
 		const drawFinish = (t) => {
@@ -1038,89 +930,93 @@ monogatari.debug.level(5);
 			ctx.globalAlpha = 1;
 		};
 
-		const drawGrain = () => {
-			ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
-			for (let i = 0; i < 160; i++) {
-				ctx.fillRect (Math.random () * width, Math.random () * height, 1.5, 1.5);
-			}
-		};
-
 		const render = (t) => {
-			const cam = distanceAt (t);
-			const run = speedAt (t) / 9;
-			const phase = cam / stride;
-			const pulse = heartbeat (t);
-
-			const landAge = Math.max (0, t - time.land);
-			const biteAge = Math.max (0, t - time.bite);
-			const shake = (t >= time.land ? Math.exp (-landAge * 6) : 0) + (t >= time.bite ? Math.exp (-biteAge * 7) * 1.4 : 0);
-			const bob = height * 0.02 * run * Math.cos (phase * Math.PI * 2);
-			const heave = height * 0.006 * Math.sin (t * 7) * (1 - run);
-			const roll = 0.018 * run * Math.sin (phase * Math.PI) + 0.01 * Math.sin (t * 53) * shake;
-			const sway = width * 0.006 * run * Math.sin (phase * Math.PI);
-			const pitch = height * 0.08 * (smooth ((t - 1) / 0.35) - smooth ((t - 1.95) / 0.35));
-			const zoom = 1.05 + 0.05 * smooth ((t - time.charge) / (time.bite - time.charge));
+			const cam = cameraAt (t);
+			const speed = cameraSpeed (t);
+			const flash = flashAt (t);
+			buildDevin ();
 
 			ctx.setTransform (1, 0, 0, 1, 0, 0);
+			ctx.globalAlpha = 1;
+			ctx.globalCompositeOperation = 'source-over';
 			ctx.fillStyle = '#000';
 			ctx.fillRect (0, 0, width, height);
 
 			if (t < time.floodEnd + 0.1) {
+				const pitch = height * 0.6 * (1 - smooth ((t - time.lift) / (time.liftEnd - time.lift)));
+				const drift = Math.sin (t * 2.3) * height * 0.004;
+				const rush = clamp (speed / peak);
+				const shake = (t >= time.bite ? Math.exp (-(t - time.bite) * 7) * 1.4 : 0) + flash * 0.25;
+				const roll = Math.sin (t * 1.7) * 0.006 + Math.sin (t * 47) * 0.006 * shake;
+				const zoom = 1.04 + rush * 0.06 + smooth ((t - (time.turn - 0.1)) / (time.bite - time.turn)) * 0.1;
+
 				ctx.save ();
 				ctx.translate (width / 2, height / 2);
 				ctx.rotate (roll);
 				ctx.scale (zoom, zoom);
-				ctx.translate (-width / 2 + sway + Math.sin (t * 83) * width * 0.012 * shake, -height / 2 + bob + heave - pitch + Math.cos (t * 71) * height * 0.02 * shake);
-				drawSky ();
-				drawRoad (cam);
-				drawPuddle (t);
-				drawBuildings (cam, t);
-				drawLamps (cam, t);
-				drawDust (t, cam);
-				drawMist (t, cam, false);
-				drawVampire (t, cam);
-				drawMist (t, cam, true);
-				drawRain (t);
+				ctx.translate (-width / 2 + Math.sin (t * 61) * width * 0.008 * shake, -height / 2 - pitch + drift + Math.cos (t * 53) * height * 0.012 * shake);
+				drawPlanes (cam, flash);
+				for (const feature of world.features) {
+					drawFeature (feature, cam, t, flash);
+				}
+				drawDevin (t, devinAt (t) - cam, flash);
 				ctx.restore ();
-				drawArms (t, run, phase);
 
-				const tint = 0.22 * smooth ((t - time.land) / (time.bite - time.land));
-				if (tint > 0) {
-					ctx.fillStyle = `rgba(120, 10, 12, ${tint})`;
+				if (quality > 0 && rush > 0.35) {
+					ctx.strokeStyle = `rgba(190, 200, 255, ${0.14 * rush})`;
+					ctx.lineWidth = Math.max (1, height / 300);
+					ctx.beginPath ();
+					const reach = Math.max (width, height);
+					for (const streak of world.streaks) {
+						const wobble = 0.85 + 0.3 * ((t * 3 + streak.angle) % 1);
+						const dx = Math.cos (streak.angle);
+						const dy = Math.sin (streak.angle) * 0.7;
+						ctx.moveTo (centerX + dx * reach * streak.inner * wobble, height / 2 + dy * reach * streak.inner * wobble);
+						ctx.lineTo (centerX + dx * reach * streak.outer, height / 2 + dy * reach * streak.outer);
+					}
+					ctx.stroke ();
+				}
+
+				drawPhoto (t, flash);
+				drawHands (t);
+
+				if (flash > 0.02) {
+					ctx.fillStyle = `rgba(150, 180, 255, ${flash * 0.14})`;
 					ctx.fillRect (0, 0, width, height);
 				}
+
+				const hunger = smooth ((t - time.glide) / 3);
+				const vignette = ctx.createRadialGradient (centerX, height * 0.5, height * 0.3, centerX, height * 0.5, Math.max (width, height) * 0.72);
+				vignette.addColorStop (0, 'rgba(0, 0, 0, 0)');
+				vignette.addColorStop (1, `rgba(${Math.round (80 * hunger)}, 0, ${Math.round (8 * hunger)}, ${0.66 - flash * 0.3})`);
+				ctx.fillStyle = vignette;
+				ctx.fillRect (0, 0, width, height);
 			}
 
-			const dark = 0.55 + 0.25 * smooth ((t - 1) / 3);
-			const vignette = ctx.createRadialGradient (centerX, height * 0.5, height * 0.25, centerX, height * 0.5, Math.max (width, height) * 0.7);
-			vignette.addColorStop (0, 'rgba(0, 0, 0, 0)');
-			vignette.addColorStop (1, `rgba(${Math.round (60 * pulse)}, 0, 0, ${dark + pulse * 0.2})`);
-			ctx.fillStyle = vignette;
-			ctx.fillRect (0, 0, width, height);
-
-			drawBite (t);
 			drawFinish (t);
 
 			if (t >= time.bite) {
-				const flash = Math.exp (-(t - time.bite) * 9);
-				if (flash > 0.01) {
-					ctx.fillStyle = `rgba(255, 230, 220, ${flash * 0.95})`;
+				const burst = Math.exp (-(t - time.bite) * 9);
+				if (burst > 0.01) {
+					ctx.fillStyle = `rgba(255, 236, 228, ${burst * 0.95})`;
 					ctx.fillRect (0, 0, width, height);
 				}
 			}
 
 			if (quality === 2) {
-				drawGrain ();
+				ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+				for (let i = 0; i < 140; i++) {
+					ctx.fillRect (Math.random () * width, Math.random () * height, 1.5, 1.5);
+				}
 			}
 
-			const fade = 1 - smooth (t / 0.8);
+			const fade = 1 - smooth (t / 0.7);
 			if (fade > 0) {
 				ctx.fillStyle = `rgba(0, 0, 0, ${fade})`;
 				ctx.fillRect (0, 0, width, height);
 			}
 		};
 
-		sizeSprite ();
 		resize ();
 		window.addEventListener ('resize', resize);
 		return {
@@ -1128,7 +1024,6 @@ monogatari.debug.level(5);
 			destroy: () => window.removeEventListener ('resize', resize),
 			setQuality: (level) => {
 				quality = Math.max (0, Math.min (2, level));
-				sizeSprite ();
 				resize ();
 			},
 			getQuality: () => quality
@@ -1144,7 +1039,7 @@ monogatari.debug.level(5);
 		return buffer;
 	};
 
-	const scheduleSound = (audio, out, start) => {
+	const voices = (audio, out) => {
 		const noise = noiseBuffer (audio);
 
 		const burst = (at, length, type, frequency, gain, sweepTo) => {
@@ -1165,7 +1060,7 @@ monogatari.debug.level(5);
 			source.start (at, Math.random () * 0.4, length + 0.05);
 		};
 
-		const swell = (at, length, peak, from, to) => {
+		const swell = (at, length, peakGain, from, to) => {
 			const source = audio.createBufferSource ();
 			source.buffer = noise;
 			source.loop = true;
@@ -1176,7 +1071,7 @@ monogatari.debug.level(5);
 			filter.frequency.exponentialRampToValueAtTime (to, at + length);
 			const amp = audio.createGain ();
 			amp.gain.setValueAtTime (0.0001, at);
-			amp.gain.linearRampToValueAtTime (peak, at + length * 0.6);
+			amp.gain.linearRampToValueAtTime (peakGain, at + length * 0.6);
 			amp.gain.linearRampToValueAtTime (0.0001, at + length);
 			source.connect (filter);
 			filter.connect (amp);
@@ -1198,22 +1093,55 @@ monogatari.debug.level(5);
 			osc.stop (at + length + 0.05);
 		};
 
-		for (const t of footsteps) {
-			burst (start + t, 0.09, 'lowpass', 420, 0.35);
-			thump (start + t, 95, 45, 0.12, 0.45);
+		return { noise, burst, swell, thump };
+	};
+
+	const scheduleSound = (audio, out, start) => {
+		const { noise, burst, swell, thump } = voices (audio, out);
+
+		const rain = audio.createBufferSource ();
+		rain.buffer = noise;
+		rain.loop = true;
+		const high = audio.createBiquadFilter ();
+		high.type = 'highpass';
+		high.frequency.value = 700;
+		const low = audio.createBiquadFilter ();
+		low.type = 'lowpass';
+		low.frequency.value = 7000;
+		const rainGain = audio.createGain ();
+		rainGain.gain.setValueAtTime (0.0001, start);
+		rainGain.gain.linearRampToValueAtTime (0.07, start + 0.8);
+		rain.connect (high);
+		high.connect (low);
+		low.connect (rainGain);
+		rainGain.connect (out);
+		rain.start (start);
+		rain.stop (start + 12);
+
+		strikes.forEach ((strike, i) => {
+			const at = start + strike + 0.3 + (i % 3) * 0.12;
+			burst (start + strike, 0.12, 'highpass', 2500, 0.1);
+			burst (at, 2.2, 'lowpass', 240, 0.5, 60);
+			thump (at, 70, 30, 1.2, 0.45);
+		});
+
+		for (const t of [0.9, 1.9]) {
+			swell (start + t, 0.7, 0.05, 700, 1100);
 		}
-		for (const t of beats) {
-			thump (start + t, 62, 40, 0.16, 0.5);
-			thump (start + t + 0.18, 55, 38, 0.14, 0.3);
+		for (const offset of [0, 0.08, 0.16]) {
+			burst (start + time.crush + offset, 0.1, 'highpass', 2500, 0.16);
 		}
-		for (let t = 0.8; t < time.stop + 0.3; t += 1.15) {
-			swell (start + t, 0.55, 0.06, 900, 1400);
+		burst (start + time.drop + 0.35, 0.08, 'lowpass', 900, 0.15);
+
+		for (const t of stepTimes) {
+			const gap = devinAt (t) - cameraAt (t);
+			const level = clamp (3 / Math.max (gap, 1.5), 0.08, 0.7);
+			burst (start + t, 0.09, 'lowpass', 500, 0.3 * level);
+			thump (start + t, 90, 45, 0.12, 0.4 * level);
 		}
-		swell (start + time.fall, time.land - time.fall, 0.25, 2200, 400);
-		burst (start + time.land, 0.4, 'lowpass', 900, 0.5);
-		thump (start + time.land, 120, 30, 0.7, 0.8);
-		swell (start + time.charge - 0.05, time.bite - time.charge + 0.05, 0.45, 300, 2600);
-		burst (start + time.bite, 0.25, 'highpass', 3000, 0.45);
+
+		swell (start + time.glide, time.turn - time.glide, 0.3, 200, 2800);
+		burst (start + time.bite, 0.25, 'highpass', 3000, 0.4);
 		thump (start + time.bite, 90, 28, 1.2, 0.85);
 
 		for (const frequency of [55, 57.5]) {
@@ -1229,24 +1157,102 @@ monogatari.debug.level(5);
 		}
 	};
 
+	const veilSound = (kind) => {
+		try {
+			const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+			if (!AudioContextClass) {
+				return;
+			}
+			const audio = new AudioContextClass ();
+			const out = audio.createGain ();
+			out.gain.value = 0.5;
+			out.connect (audio.destination);
+			audio.resume ();
+			const { burst, swell, thump } = voices (audio, out);
+			const now = audio.currentTime + 0.02;
+			if (kind === 'load') {
+				for (const offset of [0.05, 0.2, 0.34]) {
+					thump (now + offset, 900, 380, 0.12, 0.2);
+				}
+				swell (now, 0.8, 0.12, 250, 600);
+			} else if (kind === 'settings') {
+				swell (now, 0.45, 0.14, 300, 900);
+				thump (now + 0.45, 180, 120, 0.6, 0.35);
+				thump (now + 0.45, 267, 190, 0.5, 0.2);
+				burst (now + 0.45, 0.12, 'highpass', 2000, 0.25);
+			} else {
+				swell (now, 0.9, 0.12, 400, 1200);
+				thump (now, 140, 90, 0.6, 0.05);
+			}
+			setTimeout (() => audio.close (), 2000);
+		} catch (error) {
+			return;
+		}
+	};
+
 	const markup = `
 		<canvas class="intro__canvas"></canvas>
 		<div class="intro__text">
-			<strong>Are you ready?</strong>
+			<strong>Will you hunt?</strong>
+			<em>Or will you be the hunted?</em>
 			<span>Tap to begin</span>
 		</div>
 	`;
 
 	let playing = false;
+	let busy = false;
 	let bypass = false;
 
-	const findStartButton = (target) => {
+	const findMenuButton = (target) => {
 		const button = target.closest ? target.closest ('main-menu button') : null;
 		if (!button) {
 			return null;
 		}
 		const label = button.textContent.trim ().toLowerCase ();
-		return button.dataset.action === 'start' || label === 'start' ? button : null;
+		const action = (button.dataset.action || '').toLowerCase ();
+		const open = (button.dataset.open || '').toLowerCase ();
+		if (action === 'start' || label === 'start') {
+			return { button, kind: 'start' };
+		}
+		for (const kind of ['load', 'settings', 'help']) {
+			if (open === kind || label === kind) {
+				return { button, kind };
+			}
+		}
+		return null;
+	};
+
+	const playVeil = (kind, button) => {
+		busy = true;
+		const cover = { load: 700, settings: 520, help: 600 }[kind];
+		const reveal = { load: 600, settings: 520, help: 600 }[kind];
+		const element = document.createElement ('div');
+		element.className = `veil veil--${kind}`;
+		if (kind === 'load') {
+			for (let i = 0; i < 14; i++) {
+				const drip = document.createElement ('i');
+				drip.style.setProperty ('--i', i);
+				drip.style.setProperty ('--delay', `${(Math.random () * 0.2).toFixed (2)}s`);
+				element.appendChild (drip);
+			}
+		} else if (kind === 'settings') {
+			element.innerHTML = '<b></b><b></b>';
+		}
+		document.body.appendChild (element);
+		element.classList.add ('veil--in');
+		veilSound (kind);
+
+		setTimeout (() => {
+			bypass = true;
+			button.click ();
+			bypass = false;
+			element.classList.remove ('veil--in');
+			element.classList.add ('veil--out');
+			setTimeout (() => {
+				element.remove ();
+				busy = false;
+			}, reveal);
+		}, cover);
 	};
 
 	const playIntro = (startButton) => {
@@ -1257,14 +1263,16 @@ monogatari.debug.level(5);
 		intro.innerHTML = markup;
 		document.body.appendChild (intro);
 
-		const renderer = createRenderer (intro.querySelector ('canvas'));
+		const portrait = new Image ();
+		portrait.src = 'assets/images/devin.webp';
+		const renderer = createRenderer (intro.querySelector ('canvas'), portrait);
 		let frame = 0;
 		let ready = false;
 
 		const frameCost = () => {
-			renderer.render (3.4);
+			renderer.render (4.6);
 			const start = performance.now ();
-			for (const t of [3.4, 3.6, 4, 4.2]) {
+			for (const t of [4.6, 4.9, 5.4, 5.9]) {
 				renderer.render (t);
 			}
 			return (performance.now () - start) / 4;
@@ -1272,17 +1280,16 @@ monogatari.debug.level(5);
 
 		renderer.setQuality (1);
 		const cost = frameCost ();
-		if (cost > 8) {
+		if (cost > 9) {
 			renderer.setQuality (0);
 		} else if (cost < 3) {
 			renderer.setQuality (2);
-			if (frameCost () > 8) {
+			if (frameCost () > 9) {
 				renderer.setQuality (1);
 			}
 		}
 
 		let began = performance.now ();
-
 		let lastFrame = 0;
 		let counted = 0;
 		let spent = 0;
@@ -1332,7 +1339,7 @@ monogatari.debug.level(5);
 		};
 
 		const skipAhead = () => {
-			began -= 7000;
+			began -= 9000;
 			intro.classList.add ('intro--skip');
 			silence ();
 			ready = true;
@@ -1372,18 +1379,21 @@ monogatari.debug.level(5);
 	};
 
 	window.addEventListener ('click', (event) => {
-		if (bypass || playing) {
+		if (bypass || playing || busy) {
 			return;
 		}
-		const button = findStartButton (event.target);
-		if (!button) {
+		const match = findMenuButton (event.target);
+		if (!match) {
 			return;
 		}
 		event.preventDefault ();
 		event.stopImmediatePropagation ();
-		playIntro (button);
+		if (match.kind === 'start') {
+			playIntro (match.button);
+		} else {
+			playVeil (match.kind, match.button);
+		}
 	}, true);
-
 })();
 
 
