@@ -309,7 +309,8 @@ quick-menu button:hover {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1.2rem;
+  gap: 1rem;
+  padding: 0 1rem;
   color: #f3e6dc;
   text-align: center;
   pointer-events: none;
@@ -317,17 +318,27 @@ quick-menu button:hover {
 }
 
 .intro__text strong {
-  font-size: clamp(2.4rem, 9vw, 5.5rem);
+  font-size: clamp(2.2rem, 8vw, 5rem);
   font-weight: 500;
-  letter-spacing: 0.04em;
+  letter-spacing: 0.05em;
   text-shadow: 0 0 1rem rgba(0, 0, 0, 0.6);
-  animation: resolve 1.4s ease-out 5.2s both;
+  animation: resolve 1.2s ease-out 7s both;
+}
+
+.intro__text em {
+  font-size: clamp(1.2rem, 3.6vw, 2.4rem);
+  font-style: normal;
+  letter-spacing: 0.1em;
+  color: #f1c9c4;
+  text-shadow: 0 0 1rem rgba(0, 0, 0, 0.6);
+  animation: resolve 1.2s ease-out 8.2s both;
 }
 
 .intro__text span {
-  font-size: clamp(1rem, 2.4vw, 1.4rem);
+  margin-top: 1rem;
+  font-size: clamp(0.9rem, 2.2vw, 1.3rem);
   letter-spacing: 0.2em;
-  animation: fade-in 0.8s ease-out 6.3s both, pulse 1.8s ease-in-out 7.1s infinite;
+  animation: fade-in 0.8s ease-out 9.4s both, pulse 1.8s ease-in-out 10.2s infinite;
 }
 
 .intro--skip,
@@ -335,6 +346,160 @@ quick-menu button:hover {
   animation-duration: 0s !important;
   animation-delay: 0s !important;
   animation-iteration-count: 1 !important;
+}
+
+.veil {
+  position: fixed;
+  inset: 0;
+  z-index: 9998;
+  overflow: hidden;
+  pointer-events: auto;
+}
+
+.veil--load {
+  background: transparent;
+}
+
+.veil--load i {
+  position: absolute;
+  top: 0;
+  left: calc(var(--i) * 7.2%);
+  width: 7.4%;
+  height: 100%;
+  background: linear-gradient(#3a0509, #6e0b12 70%, #4a070c);
+  border-radius: 0 0 60% 60% / 0 0 3rem 3rem;
+  transform: scaleY(0);
+  transform-origin: top;
+}
+
+.veil--load.veil--in i {
+  animation: drip-in 0.5s cubic-bezier(0.5, 0, 0.9, 0.6) var(--delay) forwards;
+}
+
+.veil--load.veil--out i {
+  transform: scaleY(1);
+  animation: drip-out 0.5s ease-in var(--delay) forwards;
+}
+
+.veil--settings b {
+  position: absolute;
+  top: 0;
+  width: 50%;
+  height: 100%;
+  background:
+    radial-gradient(circle at 50% 12%, #6d6a72 0 0.35rem, transparent 0.4rem),
+    radial-gradient(circle at 50% 88%, #6d6a72 0 0.35rem, transparent 0.4rem),
+    repeating-linear-gradient(90deg, #17151b 0 14px, #211f27 14px 28px);
+  border: 0.25rem solid #0c0b0f;
+  box-shadow: inset 0 0 2.5rem rgba(0, 0, 0, 0.7);
+}
+
+.veil--settings b:first-child {
+  left: 0;
+  border-right-color: #3a3640;
+  transform: translateX(-101%);
+}
+
+.veil--settings b:last-child {
+  right: 0;
+  border-left-color: #3a3640;
+  transform: translateX(101%);
+}
+
+.veil--settings.veil--in b:first-child {
+  animation: door-left-in 0.45s cubic-bezier(0.6, 0, 0.9, 0.5) forwards;
+}
+
+.veil--settings.veil--in b:last-child {
+  animation: door-right-in 0.45s cubic-bezier(0.6, 0, 0.9, 0.5) forwards;
+}
+
+.veil--settings.veil--out b:first-child {
+  animation: door-left-out 0.5s ease-in forwards;
+}
+
+.veil--settings.veil--out b:last-child {
+  animation: door-right-out 0.5s ease-in forwards;
+}
+
+@property --iris {
+  syntax: "<percentage>";
+  inherits: false;
+  initial-value: 150%;
+}
+
+.veil--help {
+  background: radial-gradient(circle at 50% 50%, transparent var(--iris), rgba(255, 170, 80, 0.55) calc(var(--iris) + 1.5%), #060406 calc(var(--iris) + 7%));
+  --iris: 150%;
+}
+
+.veil--help.veil--in {
+  animation: iris-in 0.6s cubic-bezier(0.5, 0, 0.8, 0.5) forwards;
+}
+
+.veil--help.veil--out {
+  --iris: 0%;
+  animation: iris-out 0.6s ease-out forwards;
+}
+
+@keyframes drip-in {
+  to {
+    transform: scaleY(1.04);
+  }
+}
+
+@keyframes drip-out {
+  to {
+    transform: scaleY(1) translateY(-105%);
+  }
+}
+
+@keyframes door-left-in {
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes door-right-in {
+  to {
+    transform: translateX(0);
+  }
+}
+
+@keyframes door-left-out {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-101%);
+  }
+}
+
+@keyframes door-right-out {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(101%);
+  }
+}
+
+@keyframes iris-in {
+  from {
+    --iris: 150%;
+  }
+  to {
+    --iris: 0%;
+  }
+}
+
+@keyframes iris-out {
+  from {
+    --iris: 0%;
+  }
+  to {
+    --iris: 150%;
+  }
 }
 
 @keyframes resolve {
@@ -363,7 +528,9 @@ quick-menu button:hover {
 
 @media (prefers-reduced-motion: reduce) {
   .intro,
-  .intro * {
+  .intro *,
+  .veil,
+  .veil * {
     animation-duration: 0s !important;
     animation-delay: 0s !important;
     animation-iteration-count: 1 !important;
