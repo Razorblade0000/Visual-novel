@@ -834,33 +834,19 @@ monogatari.debug.level(5);
 		};
 
 		const handPose = (t) => {
-			const sway = Math.sin (t * 2.2) * 0.012;
-			const hunt = { lx: width * 0.15, ly: height * (1.08 + sway), rx: width * 0.85, ry: height * (1.08 - sway), angle: 0.18, size: height * 0.24, curl: 0.25 };
+			const spread = height * 0.3;
 			if (t < time.drop) {
-				const photoY = height * 1.14;
-				return { lx: width * 0.5 - height * 0.26, ly: photoY, rx: width * 0.5 + height * 0.26, ry: photoY, angle: 0.28, size: height * 0.26, curl: 0.35 + 0.5 * smooth ((t - time.crush) / 0.25) };
+				const crush = smooth ((t - time.crush) / 0.25);
+				return { lx: width / 2 - spread, ly: height * 1.03, rx: width / 2 + spread, ry: height * 1.03, angle: 0.22, size: height * 0.19, curl: 0.35 + 0.5 * crush, alpha: 1 };
 			}
 			const reach = smooth ((t - (time.turn - 0.3)) / 0.5);
-			const settle = smooth ((t - time.drop) / 0.5);
-			const from = { lx: width * 0.5 - height * 0.26, ly: height * 1.14, rx: width * 0.5 + height * 0.26, ry: height * 1.14, angle: 0.28, size: height * 0.26, curl: 0.85 };
-			const rest = {
-				lx: mix (from.lx, hunt.lx, settle),
-				ly: mix (from.ly, hunt.ly, settle),
-				rx: mix (from.rx, hunt.rx, settle),
-				ry: mix (from.ry, hunt.ry, settle),
-				angle: mix (from.angle, hunt.angle, settle),
-				size: mix (from.size, hunt.size, settle),
-				curl: mix (from.curl, hunt.curl, settle)
-			};
-			return {
-				lx: mix (rest.lx, width * 0.24, reach),
-				ly: mix (rest.ly, height * 1.02, reach),
-				rx: mix (rest.rx, width * 0.76, reach),
-				ry: mix (rest.ry, height * 1.02, reach),
-				angle: mix (rest.angle, 0.2, reach),
-				size: mix (rest.size, height * 0.3, reach),
-				curl: mix (rest.curl, 0.9, reach)
-			};
+			if (reach > 0) {
+				const y = height * mix (1.3, 1.1, reach);
+				return { lx: width * 0.2, ly: y, rx: width * 0.8, ry: y, angle: 0.15, size: height * 0.2, curl: 0.9, alpha: reach * 0.9 };
+			}
+			const away = 1 - smooth ((t - time.drop) / 0.4);
+			const sink = height * 0.4 * (1 - away);
+			return { lx: width / 2 - spread, ly: height * 1.03 + sink, rx: width / 2 + spread, ry: height * 1.03 + sink, angle: 0.22, size: height * 0.19, curl: 0.85, alpha: away };
 		};
 
 		const drawHands = (t) => {
@@ -868,8 +854,13 @@ monogatari.debug.level(5);
 				return;
 			}
 			const pose = handPose (t);
+			if (pose.alpha < 0.01) {
+				return;
+			}
+			ctx.globalAlpha = pose.alpha;
 			drawHand (pose.lx, pose.ly, pose.size, pose.angle, pose.curl, 1);
 			drawHand (pose.rx, pose.ry, pose.size, -pose.angle, pose.curl, -1);
+			ctx.globalAlpha = 1;
 		};
 
 		const drawPhoto = (t, flash) => {
