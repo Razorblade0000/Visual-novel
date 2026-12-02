@@ -1383,7 +1383,7 @@ monogatari.debug.level(5);
 				bypass = true;
 				startButton.click ();
 				bypass = false;
-				playTheme (0.3, 3);
+				playTheme (0.55, 3);
 			}, 700);
 		};
 
@@ -1405,7 +1405,7 @@ monogatari.debug.level(5);
 		themeUnlocked = true;
 		const match = findMenuButton (event.target);
 		if (!match || match.kind !== 'start') {
-			playTheme (0.45, 2.5);
+			playTheme (0.8, 2.5);
 		}
 	}, true);
 
