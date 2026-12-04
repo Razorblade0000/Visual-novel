@@ -536,3 +536,86 @@ quick-menu button:hover {
     animation-iteration-count: 1 !important;
   }
 }
+
+[data-screen="main"] {
+  background-color: transparent;
+}
+
+.menu-scene {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  pointer-events: none;
+  animation: fade-in 1.6s ease-out both;
+}
+
+main-menu {
+  z-index: 1;
+}
+
+main-menu::before {
+  text-shadow: 0 0 1.4rem rgba(192, 57, 43, 0.35);
+  animation: title-in 2.2s ease-out both, title-flicker 8s steps(1, end) 3s infinite;
+}
+
+[data-screen="main"] button {
+  position: relative;
+  transition: color 0.25s, padding 0.25s, background 0.25s, text-shadow 0.25s, transform 0.15s;
+}
+
+[data-screen="main"] button::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  height: 1px;
+  width: 0;
+  background: linear-gradient(90deg, transparent, #c0392b);
+  transition: width 0.35s ease;
+}
+
+[data-screen="main"] button:hover::after,
+[data-screen="main"] button:focus-visible::after {
+  width: 100%;
+}
+
+[data-screen="main"] button:hover {
+  text-shadow: 0 0 0.9rem rgba(192, 57, 43, 0.8);
+  padding-right: 1.6rem;
+}
+
+[data-screen="main"] button:active {
+  transform: scale(0.98);
+}
+
+@keyframes title-in {
+  from {
+    opacity: 0;
+    letter-spacing: 0.45em;
+  }
+  to {
+    opacity: 1;
+    letter-spacing: 0.3em;
+  }
+}
+
+@keyframes title-flicker {
+  0%, 93%, 96%, 100% {
+    opacity: 1;
+  }
+  94% {
+    opacity: 0.7;
+  }
+  95% {
+    opacity: 0.95;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .menu-scene,
+  main-menu::before {
+    animation: none;
+  }
+}
