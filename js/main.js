@@ -67,9 +67,11 @@ monogatari.debug.level(5);
 		};
 	};
 
-	const flashAt = (t) => {
+	const idleStrikes = [1.6, 7.8, 8.1, 15.5, 22, 22.4, 29];
+
+	const flashAt = (t, list = strikes) => {
 		let level = 0;
-		for (const strike of strikes) {
+		for (const strike of list) {
 			const age = t - strike;
 			if (age < 0 || age > 1.2) {
 				continue;
@@ -1008,10 +1010,49 @@ monogatari.debug.level(5);
 			}
 		};
 
+		const renderIdle = (t) => {
+			const flash = flashAt (t % 34, idleStrikes);
+			const cam = 5;
+			ctx.setTransform (1, 0, 0, 1, 0, 0);
+			ctx.globalAlpha = 1;
+			ctx.globalCompositeOperation = 'source-over';
+			ctx.fillStyle = '#000';
+			ctx.fillRect (0, 0, width, height);
+
+			ctx.save ();
+			ctx.translate (width / 2, height / 2);
+			ctx.rotate (Math.sin (t * 0.35) * 0.004);
+			ctx.scale (1.05, 1.05);
+			ctx.translate (-width / 2 + Math.sin (t * 0.23) * width * 0.006, -height / 2 + Math.sin (t * 0.31) * height * 0.005);
+			drawPlanes (cam, flash);
+			for (const feature of world.features) {
+				drawFeature (feature, cam, t, flash);
+			}
+			ctx.restore ();
+
+			if (flash > 0.02) {
+				ctx.fillStyle = `rgba(150, 180, 255, ${flash * 0.14})`;
+				ctx.fillRect (0, 0, width, height);
+			}
+
+			const side = ctx.createLinearGradient (width * 0.3, 0, width, 0);
+			side.addColorStop (0, 'rgba(6, 4, 8, 0)');
+			side.addColorStop (1, 'rgba(6, 4, 8, 0.75)');
+			ctx.fillStyle = side;
+			ctx.fillRect (0, 0, width, height);
+
+			const vignette = ctx.createRadialGradient (centerX, height * 0.5, height * 0.3, centerX, height * 0.5, Math.max (width, height) * 0.72);
+			vignette.addColorStop (0, 'rgba(0, 0, 0, 0)');
+			vignette.addColorStop (1, `rgba(0, 0, 0, ${0.62 - flash * 0.25})`);
+			ctx.fillStyle = vignette;
+			ctx.fillRect (0, 0, width, height);
+		};
+
 		resize ();
 		window.addEventListener ('resize', resize);
 		return {
 			render,
+			renderIdle,
 			destroy: () => window.removeEventListener ('resize', resize),
 			setQuality: (level) => {
 				quality = Math.max (0, Math.min (2, level));
@@ -1425,6 +1466,104 @@ monogatari.debug.level(5);
 			playVeil (match.kind, match.button);
 		}
 	}, true);
+	const startMenuScene = (attempt = 0) => {
+		const screen = document.querySelector ('main-screen');
+		if (!screen) {
+			if (attempt < 20) {
+				setTimeout (() => startMenuScene (attempt + 1), 250);
+			}
+			return;
+		}
+
+		const canvas = document.createElement ('canvas');
+		canvas.className = 'menu-scene';
+		const attach = () => {
+			if (canvas.parentNode !== screen) {
+				screen.prepend (canvas);
+			}
+		};
+		attach ();
+		new MutationObserver (attach).observe (screen, { childList: true });
+
+		const renderer = createRenderer (canvas, new Image ());
+		renderer.setQuality (1);
+		const began = performance.now ();
+		let last = 0;
+		let width = 0;
+		let spent = 0;
+		let frames = 0;
+
+		const loop = (now) => {
+			requestAnimationFrame (loop);
+			if (document.hidden || playing || busy || screen.offsetHeight === 0 || now - last < (renderer.getQuality () === 0 ? 42 : 32)) {
+				return;
+			}
+			last = now;
+			if (canvas.clientWidth !== width) {
+				width = canvas.clientWidth;
+				renderer.setQuality (1);
+				renderer.renderIdle (0);
+				const check = performance.now ();
+				for (let i = 1; i <= 3; i++) {
+					renderer.renderIdle (i);
+				}
+				if ((performance.now () - check) / 3 > 9) {
+					renderer.setQuality (0);
+				}
+			}
+			const start = performance.now ();
+			renderer.renderIdle ((now - began) / 1000);
+			spent += performance.now () - start;
+			frames++;
+			if (frames >= 30) {
+				if (spent / frames > 14 && renderer.getQuality () > 0) {
+					renderer.setQuality (renderer.getQuality () - 1);
+				}
+				spent = 0;
+				frames = 0;
+			}
+		};
+		requestAnimationFrame (loop);
+	};
+
+	let uiAudio = null;
+	const tick = () => {
+		try {
+			if (!uiAudio) {
+				const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+				if (!AudioContextClass) {
+					return;
+				}
+				uiAudio = new AudioContextClass ();
+			}
+			uiAudio.resume ();
+			const now = uiAudio.currentTime;
+			const osc = uiAudio.createOscillator ();
+			const amp = uiAudio.createGain ();
+			osc.frequency.setValueAtTime (1500, now);
+			osc.frequency.exponentialRampToValueAtTime (900, now + 0.05);
+			amp.gain.setValueAtTime (0.05, now);
+			amp.gain.exponentialRampToValueAtTime (0.0001, now + 0.07);
+			osc.connect (amp);
+			amp.connect (uiAudio.destination);
+			osc.start (now);
+			osc.stop (now + 0.08);
+		} catch (error) {
+			return;
+		}
+	};
+
+	window.addEventListener ('pointerdown', (event) => {
+		if (event.target.closest && event.target.closest ('main-menu button, quick-menu button, choice-container button')) {
+			tick ();
+		}
+	}, true);
+
+	if (document.readyState === 'loading') {
+		document.addEventListener ('DOMContentLoaded', () => startMenuScene ());
+	} else {
+		startMenuScene ();
+	}
 })();
 
 
