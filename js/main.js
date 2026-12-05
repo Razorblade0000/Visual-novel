@@ -26,7 +26,7 @@ const { $_ready, $_ } = Monogatari;
 
 // 1. Outside the $_ready function:
 
-monogatari.debug.level(5);
+monogatari.debug.level(1);
 (() => {
 	const time = {
 		photo: 0.4,
@@ -1413,22 +1413,38 @@ monogatari.debug.level(5);
 			skipAhead ();
 		}
 
+		let started = false;
+
 		const begin = () => {
+			started = true;
 			silence ();
-			intro.classList.add ('intro--out');
-			setTimeout (() => {
-				cancelAnimationFrame (frame);
-				renderer.destroy ();
-				intro.remove ();
-				playing = false;
-				bypass = true;
-				startButton.click ();
-				bypass = false;
-				playTheme (0.55, 3);
-			}, 700);
+			bypass = true;
+			startButton.click ();
+			bypass = false;
+			playTheme (0.55, 3);
+
+			const game = document.querySelector ('game-screen');
+			const waited = performance.now ();
+			const reveal = () => {
+				if (game && game.offsetHeight === 0 && performance.now () - waited < 2500) {
+					setTimeout (reveal, 50);
+					return;
+				}
+				intro.classList.add ('intro--out');
+				setTimeout (() => {
+					cancelAnimationFrame (frame);
+					renderer.destroy ();
+					intro.remove ();
+					playing = false;
+				}, 900);
+			};
+			setTimeout (reveal, 250);
 		};
 
 		intro.addEventListener ('click', () => {
+			if (started) {
+				return;
+			}
 			if (ready) {
 				ready = false;
 				begin ();
@@ -1558,6 +1574,23 @@ monogatari.debug.level(5);
 			tick ();
 		}
 	}, true);
+
+	const revealTitle = () => document.documentElement.classList.add ('fonts-ready');
+	const whenFontsReady = () => {
+		if (!document.fonts || !document.fonts.load) {
+			revealTitle ();
+			return;
+		}
+		Promise.race ([
+			document.fonts.load ('1em "EB Garamond"', 'THE DIH PROJECT'),
+			new Promise ((resolve) => setTimeout (resolve, 2500))
+		]).then (revealTitle, revealTitle);
+	};
+	if (document.readyState === 'complete') {
+		whenFontsReady ();
+	} else {
+		window.addEventListener ('load', whenFontsReady);
+	}
 
 	if (document.readyState === 'loading') {
 		document.addEventListener ('DOMContentLoaded', () => startMenuScene ());
