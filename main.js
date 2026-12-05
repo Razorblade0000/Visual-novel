@@ -1073,9 +1073,11 @@ monogatari.debug.level(1);
 		clearInterval (themeTimer);
 		const from = theme.volume;
 		const since = performance.now ();
+		const rising = target > from;
 		themeTimer = setInterval (() => {
 			const k = clamp ((performance.now () - since) / (seconds * 1000));
-			theme.volume = mix (from, target, k);
+			const shaped = rising ? (10 ** (2.2 * k) - 1) / (10 ** 2.2 - 1) : k;
+			theme.volume = mix (from, target, shaped);
 			if (k >= 1) {
 				clearInterval (themeTimer);
 				if (target === 0) {
@@ -1426,7 +1428,7 @@ monogatari.debug.level(1);
 			bypass = true;
 			startButton.click ();
 			bypass = false;
-			playTheme (0.55, 3);
+			playTheme (0.25, 3);
 
 			const game = document.querySelector ('game-screen');
 			const waited = performance.now ();
@@ -1467,7 +1469,7 @@ monogatari.debug.level(1);
 		themeUnlocked = true;
 		const match = findMenuButton (event.target);
 		if (!match || match.kind !== 'start') {
-			playTheme (0.8, 2.5);
+			playTheme (0.35, 2.5);
 		}
 	}, true);
 
